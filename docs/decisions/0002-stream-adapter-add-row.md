@@ -9,6 +9,7 @@ Section 8: a stream response appends or prepends the added row and updates the c
 ## Decision
 
 After a row is added with `stream`, the server gives one of three answers:
+
 - `prepend` or `append` of the row (plus the counter) when the row fits at the start or at the end of the current page;
 - the reload action when the row belongs elsewhere (the package's `smart_listing_changed` action on `tickets_results`, which in a stream response to a row operation always reloads);
 - only the counter update when the row does not match the current filter.

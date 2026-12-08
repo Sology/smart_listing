@@ -11,6 +11,7 @@ The invariant (section 4) says the URL always matches the list state, and AC-35 
 With `stream`, a list loads the same way as with `frame`: the results container is a `<turbo-frame>`, and Turbo handles the URL and history. Turbo Streams stay for row operations (edit, add, remove) and the counter.
 
 Spec consequences:
+
 - Section 3: in the adapter table, the results container for `stream` is a `<turbo-frame>`, not a plain div.
 - Section 5: the description of the stream adapter says so.
 - Section 13, headers: list loads with `stream` no longer send `Accept: text/vnd.turbo-stream.html`.
