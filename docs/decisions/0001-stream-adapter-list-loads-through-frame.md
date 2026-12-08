@@ -19,4 +19,4 @@ Spec consequences:
 
 ## Rejected
 
-Option B: the stream adapter keeps the plain div and drives the URL through Turbo's internal history API. It can be done but is fragile across Turbo versions, and it would sit outside the milestones.
+The alternative (option B in the M0 proposal): the stream adapter keeps the plain div and drives the URL through Turbo's internal history API. It can be done but is fragile across Turbo versions, and it would sit outside the milestones.

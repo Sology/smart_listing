@@ -103,7 +103,7 @@ One skeleton for every adapter. The gem's Ruby helper renders it from the adapte
 |---|---|---|
 | `tickets` (default: list name) | Parameters namespaced by prefix | `?tickets[page]=2&tickets[q]=fak` |
 | `""` (empty) | No prefix; for a single main list on a page | `?page=2&q=fak` |
-| `none` | List does not write to the URL (embedded widget). Breaks the invariant on purpose; must be explicit. | - |
+| `none` | List does not write to the URL (embedded widget). Breaks the invariant on purpose; must be explicit; the list may load from another path (decision 0010). | - |
 
 **Several lists on one page.** Turbo records the URL of the frame request in history, so the request for one list must carry the current parameters of every other list. Example: Bartek has users sorted by name (`users[sort]=name`) and moves to page 2 of tickets; the request is `?users[sort]=name&tickets[page]=2`, and after "back" users are still sorted by name. Rule: the request URL = current location parameters, with this list's namespace replaced.
 
@@ -146,7 +146,7 @@ SmartListing.registerAdapter("my-adapter", MyAdapter)
 | Adapter | Response from Rails | How it works | Status |
 |---|---|---|---|
 | none | Full HTML page | Plain links and form GET. Baseline: every list must work with it; allows system tests without a browser. | v1 |
-| frame | HTML with a matching `<turbo-frame>` | Sets `frame.src` or lets Turbo handle the link or form. Turbo fetches, aborts the previous request, replaces the frame, writes history. | v1, default |
+| frame | HTML with a matching `<turbo-frame>` | Calls `Turbo.visit(url, { frame, action })` or lets Turbo handle the link or form (decision 0007). Turbo fetches, aborts the previous request, replaces the frame, writes history. | v1, default |
 | stream | HTML with a matching `<turbo-frame>` for list loads; `text/vnd.turbo-stream.html` for row operations | List loads go through the frame, as with frame: Turbo fetches, replaces the frame, writes history (decision 0001). Row operations (inline edit, add, remove) and the counter answer with Turbo Streams. | v1 |
 | broadcast | Turbo Streams over Action Cable (Server-Sent Events later, decision 0003) | Live list when another user changes a record. | v1 |
 | json | JSON | For apps that render on their own side (React, Vue). Risk of scope growth. | later |
@@ -155,7 +155,7 @@ SmartListing.registerAdapter("my-adapter", MyAdapter)
 
 - **Turbo does:** fetch, abort of the previous request, frame replacement, `aria-busy` / `busy` on the frame, history entry through `data-turbo-action`.
 - **The core does:** build the URL, debounce search, translate Turbo events (`turbo:before-fetch-request`, `turbo:frame-load`, `turbo:fetch-request-error`, `turbo:frame-missing`) into `smart-listing:*` events, rebind after `turbo:load`.
-- **Back and forward:** Turbo restores the whole page from the URL and the server renders it from parameters, so the invariant holds with no extra JavaScript. The core exempts a page with a list from Turbo's snapshot cache (decision 0014).
+- **Back and forward:** Turbo restores the whole page from the URL and the server renders it from parameters, so the invariant holds with no extra JavaScript. The core exempts a page from Turbo's snapshot cache when it has a list with a URL key; documented in the package README, and it can be turned off (decision 0014).
 - Links and forms get their own `data-turbo-action` from the history policy. Programmatic loads (search typing, which is not a link) are the friction point, solved by `Turbo.visit(url, { frame, action })` (decision 0007).
 
 **Broadcast: the filter mismatch problem.** Ania filters tickets by "status: open". Bartek closes ticket 42. A plain broadcast replaces row 42 in Ania's list with a closed ticket that no longer matches her filter. Proposed: the broadcast never inserts or replaces rows directly. It sends a "list changed" signal, and the adapter reloads the results with Ania's current parameters (reload mode) or marks the list stale with an attribute so the app can show "new changes, refresh" (stale mode). Morphing (`refresh="morph"`, Turbo 8) earns its place here: the reload keeps expanded rows and scroll position.
@@ -239,7 +239,7 @@ On error the list keeps its previous content, the URL returns to the last succes
 ## 11. Performance requirements
 
 - Core has no runtime dependencies. Turbo is a peer dependency, needed only by Turbo adapters; Stimulus is a peer dependency of the overlay only.
-- Small bundle: a size budget for the core, enforced in CI (at most 5 kB minified and gzipped, enforced in CI from M1, decision 0012).
+- Small bundle: a size budget for the core (at most 5 kB minified and gzipped, enforced in CI from M1, decision 0012).
 - Event delegation: one set of listeners per list root, not per control or row. A list of 500 rows must not add 500 listeners.
 - One request at a time per list; a new one aborts the previous (Turbo does this for frames; other adapters through AbortSignal).
 - No layout reads inside write loops; no polling.
@@ -247,7 +247,7 @@ On error the list keeps its previous content, the URL returns to the last succes
 
 ## 12. Language and distribution
 
-- **Language:** developer's decision. TypeScript or plain JavaScript (ESM) with JSDoc checked by `tsc --checkJs` are both acceptable; TypeScript has no effect on runtime performance. Requirement either way: published type definitions, so application developers and coding agents get types.
+- **Language:** TypeScript, published as ESM with `.d.ts` (decision 0016). TypeScript or plain JavaScript (ESM) with JSDoc checked by `tsc --checkJs` are both acceptable; TypeScript has no effect on runtime performance. Requirement either way: published type definitions, so application developers and coding agents get types.
 - **Distribution:** npm package plus a prebuilt file shipped in the gem for importmap, the way `@hotwired/turbo-rails` does it.
 - **Entry points:** `smart_listing` (core + built-in adapters), `smart_listing/stimulus` (overlay).
 
@@ -259,7 +259,7 @@ This is the boundary between the two halves of the gem: what the frontend sends 
 
 | Item | Contract |
 |---|---|
-| Method and path | List loads are GET to the current page path. It must stay the page path, because the frame adapter writes the request URL to history. |
+| Method and path | List loads are GET to the current page path. It must stay the page path, unless the list has `data-smart-listing-url-key="none"` (decision 0010), because the frame adapter writes the request URL to history. |
 | Reserved parameters | `tickets[q]` search, `tickets[page]` (1-based), `tickets[per_page]`, `tickets[sort]` column name, `tickets[direction]` asc or desc. Single-column sort in v1. |
 | Filters | Any other name under the namespace, taken from the control's name: `tickets[status]=open`, `tickets[tags][]=a&tickets[tags][]=b`. |
 | Empty values | Never sent, never written to the URL. Defaults (page 1, default sort) are omitted too, so the default view has a clean URL. |
@@ -328,11 +328,11 @@ The frontend does not wait for the gem's Ruby side: it is built against a stub t
 1. Contract (section 13): refine it, review it with the project owner.
 2. Demo app with two lists (tickets and users) and the stub controller.
 3. Core and the none adapter. Proves the URL invariant with no JavaScript tricks.
-4. frame adapter, including spike 1.
+4. frame adapter, including spike 1 (resolved: decision 0007).
 5. stream adapter: inline edit, add and remove rows.
 6. Selection and bulk actions.
-7. broadcast adapter, including spike 2.
-8. When the backend exists: replace the stub with the gem in the demo app and re-run every acceptance criterion. The demo app becomes the integration test.
+7. broadcast adapter, including spike 2 (resolved without a measurement: decision 0004).
+8. When the backend exists: replace the stub with the gem in the demo app and re-run every acceptance criterion — outside the current milestones (decision 0006). The demo app becomes the integration test.
 
 ### Rejected
 
@@ -361,7 +361,7 @@ The frontend does not wait for the gem's Ruby side: it is built against a stub t
 Each is estimated separately if it is needed:
 
 - Verification of all criteria on the real gem (section 14, step 8): [0006](decisions/0006-backend-step-8.md)
-- Stream adapter option B, Turbo's internal history API: [0001](decisions/0001-stream-adapter-list-loads-through-frame.md)
+- The stream adapter's history-API alternative (Turbo's internal history API): [0001](decisions/0001-stream-adapter-list-loads-through-frame.md)
 - A row position computed by the server: [0002](decisions/0002-stream-adapter-add-row.md)
 - Server-Sent Events: [0003](decisions/0003-sse-later.md)
 - A reload vs stale measurement under load: [0004](decisions/0004-broadcast-throttle.md)
@@ -394,7 +394,7 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 | AC-02 | Binding | With JavaScript disabled, every control (search, filter, sort, page, per-page, reset) produces the correct page through plain links and form GET. |
 | AC-03 | Binding | The same skeleton works with every adapter; switching adapter changes only the adapter attribute, the results container element and the attributes listed in section 3. |
 | AC-04 | Binding | A list inserted into the page later (by a Turbo Stream or in a modal) binds without any call from the application. |
-| AC-05 | Binding | A removed list fires `smart-listing:disconnect` and leaves no listeners, timers or open connections behind. |
+| AC-05 | Binding | A removed list fires `smart-listing:disconnect` and leaves no listeners, timers or open connections behind. (reading: decision 0015) |
 | AC-06 | URL | After any sequence of control changes, opening the current URL in a new tab shows the same rows and control values. |
 | AC-07 | URL | Typing five characters in search adds zero history entries. |
 | AC-08 | URL | A filter, sort, page or per-page change adds exactly one history entry; "back" restores the previous rows and control values. |
@@ -404,7 +404,7 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 | AC-12 | URL | A search, filter or per-page change resets the page to 1. |
 | AC-13 | Controls | Typing five characters within the debounce window sends exactly one request. |
 | AC-14 | Controls | A slow request overtaken by a newer one is aborted; only the newer response reaches the DOM. |
-| AC-15 | Controls | Focus, caret position and typed text in the search field survive every reload, with every adapter. |
+| AC-15 | Controls | Focus, caret position and typed text in the search field survive every reload, with every adapter. (reading: decision 0015) |
 | AC-16 | Controls | A sort control toggles direction and sets `aria-sort` on the sorted column. |
 | AC-17 | Controls | An unknown element with `data-smart-listing-control` and a name becomes part of the list state with no JavaScript. |
 | AC-18 | Selection | Rows selected on page 1 stay selected after paging, sorting and filtering; `data-selected-count` is correct at each step. |
@@ -424,7 +424,7 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 | AC-32 | Events | The programmatic API (`SmartListing.get`, `load`, `reset`, `selection`) works as documented. |
 | AC-33 | Errors | `aria-busy` and `data-loading` are present while a request is in flight and absent after it ends, on success or failure. |
 | AC-34 | Errors | On HTTP 500, timeout and offline: rows unchanged, URL back to the last good state, `data-error` set, `smart-listing:error` fired; the next success clears `data-error`. |
-| AC-35 | Turbo | The frame, stream and broadcast adapters make no direct `fetch`, `history.pushState` or `history.replaceState` calls (code search plus a runtime spy). |
+| AC-35 | Turbo | The frame, stream and broadcast adapters make no direct `fetch`, `history.pushState` or `history.replaceState` calls (code search plus a runtime spy). (reading: decision 0015) |
 | AC-36 | Performance | Core size (minified, gzipped) is reported in the pull request and is within the agreed budget. |
 | AC-37 | Performance | The package adds the same number of event listeners for a 10-row and a 500-row list. |
 | AC-38 | Distribution | `package.json` has no runtime dependencies; Turbo and Stimulus are peer dependencies. |
@@ -460,7 +460,7 @@ The numbers AC-27 and AC-36 need are set: decision 0004 (throttle) and decision 
 | 0015 | How three criteria are read | [0015-reading-of-three-criteria.md](decisions/0015-reading-of-three-criteria.md) |
 | 0016 | Environment | [0016-environment.md](decisions/0016-environment.md) |
 | 0017 | Repo layout: gem, JS package and demo app in one repo | [0017-repo-layout.md](decisions/0017-repo-layout.md) |
-| 0018 | Evidence tools for the M1 acceptance criteria | [0018-evidence-tools.md](decisions/0018-evidence-tools.md) |
+| 0018 | Evidence tools for the M1 acceptance criteria (proposed) | [0018-evidence-tools.md](decisions/0018-evidence-tools.md) |
 
 ### Before M0
 
