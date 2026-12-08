@@ -343,15 +343,30 @@ The frontend does not wait for the gem's Ruby side: it is built against a stub t
 
 ## 15. Open questions and spikes
 
-- **Spike 1 - history for programmatic frame loads.** For links and forms, Turbo reads `data-turbo-action` from the triggering element before the frame (to be verified in Turbo's source). Search typing is not a link: the core sets `frame.src`, and then the frame's own attribute decides. Toggling the frame attribute for one request is fragile, and writing `history.replaceState` next to Turbo breaks its restoration mechanism. Find a clean way before building the frame adapter.
-- **Spike 2 - broadcast reload vs stale mode.** Measure reload cost under frequent changes; decide the default and a throttle.
-- **Selection in the URL:** proposed "no"; confirm.
-- **Size budget for the core:** agree on a number.
-- **Turbo version floor:** Turbo 8 for morphing in the broadcast adapter; check whether frame and stream adapters can support older Turbo.
 - **JSON adapter:** contract for client-side rendering, after v1.
-- **Lists loaded from another path** (for example a dashboard widget fed by `/tickets`): the frame adapter writes the request URL to history, so such a list cannot sync the URL. Proposed: allowed only with `data-smart-listing-url-key="none"`; confirm.
-- **X-Smart-Listing header:** proposed so the server can render one list only; confirm the name and whether the backend will use it.
-- **Server-Sent Events** as a channel of the broadcast adapter, not a separate adapter: proposed, not yet confirmed.
+
+### Resolved in M0
+
+- Spike 1, history for programmatic frame loads: [0007](decisions/0007-spike-1-turbo-visit.md)
+- Spike 2, broadcast reload vs stale mode: [0004](decisions/0004-broadcast-throttle.md)
+- Selection in the URL: [0009](decisions/0009-selection-not-in-url.md)
+- Size budget for the core: [0012](decisions/0012-size-budget.md)
+- Turbo version floor: [0011](decisions/0011-turbo-version-floor.md)
+- Lists loaded from another path: [0010](decisions/0010-lists-from-another-path.md)
+- X-Smart-Listing header: [0008](decisions/0008-x-smart-listing-header.md)
+- Server-Sent Events: [0003](decisions/0003-sse-later.md)
+
+### Outside the current milestones
+
+Each is estimated separately if it is needed:
+
+- Verification of all criteria on the real gem (section 14, step 8): [0006](decisions/0006-backend-step-8.md)
+- Stream adapter option B, Turbo's internal history API: [0001](decisions/0001-stream-adapter-list-loads-through-frame.md)
+- A row position computed by the server: [0002](decisions/0002-stream-adapter-add-row.md)
+- Server-Sent Events: [0003](decisions/0003-sse-later.md)
+- A reload vs stale measurement under load: [0004](decisions/0004-broadcast-throttle.md)
+- Turbo 7.x support: [0011](decisions/0011-turbo-version-floor.md)
+- The JSON adapter, after v1
 
 ## 16. Acceptance criteria
 
@@ -425,6 +440,29 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 The numbers AC-27 and AC-36 need are set: decision 0004 (throttle) and decision 0012 (5 kB budget).
 
 ## 17. Decision log
+
+| No. | Decision | File |
+|---|---|---|
+| 0001 | Stream adapter: list loads go through the frame | [0001-stream-adapter-list-loads-through-frame.md](decisions/0001-stream-adapter-list-loads-through-frame.md) |
+| 0002 | Stream adapter: adding a row | [0002-stream-adapter-add-row.md](decisions/0002-stream-adapter-add-row.md) |
+| 0003 | Server-Sent Events come later | [0003-sse-later.md](decisions/0003-sse-later.md) |
+| 0004 | Broadcast: reload by default, stale as an option, throttled | [0004-broadcast-throttle.md](decisions/0004-broadcast-throttle.md) |
+| 0005 | The importmap file | [0005-importmap-file.md](decisions/0005-importmap-file.md) |
+| 0006 | The backend and step 8 | [0006-backend-step-8.md](decisions/0006-backend-step-8.md) |
+| 0007 | Spike 1: history for programmatic frame loads | [0007-spike-1-turbo-visit.md](decisions/0007-spike-1-turbo-visit.md) |
+| 0008 | The X-Smart-Listing header | [0008-x-smart-listing-header.md](decisions/0008-x-smart-listing-header.md) |
+| 0009 | Selection is not in the URL | [0009-selection-not-in-url.md](decisions/0009-selection-not-in-url.md) |
+| 0010 | Lists loaded from another path | [0010-lists-from-another-path.md](decisions/0010-lists-from-another-path.md) |
+| 0011 | Turbo version floor | [0011-turbo-version-floor.md](decisions/0011-turbo-version-floor.md) |
+| 0012 | Size budget for the core | [0012-size-budget.md](decisions/0012-size-budget.md) |
+| 0013 | Selection checkboxes after a reload | [0013-selection-checkboxes.md](decisions/0013-selection-checkboxes.md) |
+| 0014 | No Turbo snapshot cache on a page with a list | [0014-no-turbo-snapshot-cache.md](decisions/0014-no-turbo-snapshot-cache.md) |
+| 0015 | How three criteria are read | [0015-reading-of-three-criteria.md](decisions/0015-reading-of-three-criteria.md) |
+| 0016 | Environment | [0016-environment.md](decisions/0016-environment.md) |
+| 0017 | Repo layout: gem, JS package and demo app in one repo | [0017-repo-layout.md](decisions/0017-repo-layout.md) |
+| 0018 | Evidence tools for the M1 acceptance criteria | [0018-evidence-tools.md](decisions/0018-evidence-tools.md) |
+
+### Before M0
 
 | Date | Decision | Rejected |
 |---|---|---|
