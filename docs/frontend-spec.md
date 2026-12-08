@@ -247,7 +247,7 @@ On error the list keeps its previous content, the URL returns to the last succes
 
 ## 12. Language and distribution
 
-- **Language:** TypeScript, published as ESM with `.d.ts` (decision 0016). TypeScript or plain JavaScript (ESM) with JSDoc checked by `tsc --checkJs` are both acceptable; TypeScript has no effect on runtime performance. Requirement either way: published type definitions, so application developers and coding agents get types.
+- **Language:** TypeScript, published as ESM with `.d.ts` (decision 0016). TypeScript has no effect on runtime performance. The published type definitions give application developers and coding agents types.
 - **Distribution:** npm package plus a prebuilt file shipped in the gem for importmap, the way `@hotwired/turbo-rails` does it.
 - **Entry points:** `smart_listing` (core + built-in adapters), `smart_listing/stimulus` (overlay).
 
