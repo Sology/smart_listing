@@ -84,8 +84,8 @@ One skeleton for every adapter. The gem's Ruby helper renders it from the adapte
 |---|---|---|---|
 | none | plain div | plain links, form GET, full page load | - |
 | frame | `<turbo-frame>` | form has `data-turbo-frame` | - |
-| stream | plain div with id | requests ask for `text/vnd.turbo-stream.html` | - |
-| broadcast | as frame or stream | as frame or stream | `<turbo-cable-stream-source>` (or `<turbo-stream-source>` for Server-Sent Events) inside the root |
+| stream | `<turbo-frame>` | form has `data-turbo-frame`; row operations answer with Turbo Streams (decision 0001) | - |
+| broadcast | as frame or stream | as frame or stream | `<turbo-cable-stream-source>` (Server-Sent Events later, decision 0003) inside the root |
 
 ## 4. State, URL and history
 
@@ -147,16 +147,16 @@ SmartListing.registerAdapter("my-adapter", MyAdapter)
 |---|---|---|---|
 | none | Full HTML page | Plain links and form GET. Baseline: every list must work with it; allows system tests without a browser. | v1 |
 | frame | HTML with a matching `<turbo-frame>` | Sets `frame.src` or lets Turbo handle the link or form. Turbo fetches, aborts the previous request, replaces the frame, writes history. | v1, default |
-| stream | `text/vnd.turbo-stream.html` | Replaces the results container or single rows by id. Best for inline edit and add/remove. | v1 |
-| broadcast | Turbo Streams over Action Cable (or Server-Sent Events) | Live list when another user changes a record. | v1 |
+| stream | HTML with a matching `<turbo-frame>` for list loads; `text/vnd.turbo-stream.html` for row operations | List loads go through the frame, as with frame: Turbo fetches, replaces the frame, writes history (decision 0001). Row operations (inline edit, add, remove) and the counter answer with Turbo Streams. | v1 |
+| broadcast | Turbo Streams over Action Cable (Server-Sent Events later, decision 0003) | Live list when another user changes a record. | v1 |
 | json | JSON | For apps that render on their own side (React, Vue). Risk of scope growth. | later |
 
 ### Frame adapter details
 
 - **Turbo does:** fetch, abort of the previous request, frame replacement, `aria-busy` / `busy` on the frame, history entry through `data-turbo-action`.
 - **The core does:** build the URL, debounce search, translate Turbo events (`turbo:before-fetch-request`, `turbo:frame-load`, `turbo:fetch-request-error`, `turbo:frame-missing`) into `smart-listing:*` events, rebind after `turbo:load`.
-- **Back and forward:** Turbo restores the whole page from the URL and the server renders it from parameters, so the invariant holds with no extra JavaScript.
-- Links and forms get their own `data-turbo-action` from the history policy. Programmatic loads (search typing, which is not a link) are the friction point: spike 1 in section 15.
+- **Back and forward:** Turbo restores the whole page from the URL and the server renders it from parameters, so the invariant holds with no extra JavaScript. The core exempts a page with a list from Turbo's snapshot cache (decision 0014).
+- Links and forms get their own `data-turbo-action` from the history policy. Programmatic loads (search typing, which is not a link) are the friction point, solved by `Turbo.visit(url, { frame, action })` (decision 0007).
 
 **Broadcast: the filter mismatch problem.** Ania filters tickets by "status: open". Bartek closes ticket 42. A plain broadcast replaces row 42 in Ania's list with a closed ticket that no longer matches her filter. Proposed: the broadcast never inserts or replaces rows directly. It sends a "list changed" signal, and the adapter reloads the results with Ania's current parameters (reload mode) or marks the list stale with an attribute so the app can show "new changes, refresh" (stale mode). Morphing (`refresh="morph"`, Turbo 8) earns its place here: the reload keeps expanded rows and scroll position.
 
@@ -179,8 +179,8 @@ A control is any element with `data-smart-listing-control`. Custom controls need
 
 Selection survives page, sort and filter changes; the core keeps selected row ids per list and exposes the count.
 
-- **Selection is not written to the URL.** A shared link should show the same view, not someone else's half-done bulk operation. (Proposal; confirm.)
-- **Scope:** in memory, tied to the list root. Controls and the root sit outside the results container, so frame and stream reloads keep it. A full page load clears it.
+- **Selection is not written to the URL.** A shared link should show the same view, not someone else's half-done bulk operation. (Decision 0009.)
+- **Scope:** in memory, tied to the list root. Controls and the root sit outside the results container, so frame and stream reloads keep it. A full page load clears it. The server always renders row checkboxes unchecked, and after every reload the core restores `checked` from the selection (decision 0013).
 - **"Select all matching" is a mode, not a list of ids:** the bulk action sends the current filter parameters instead of ids. Example: Ania filters 12 000 open tickets and closes them all; the request carries `status=open`, not 12 000 ids. Changing the filter leaves this mode.
 
 ```html
@@ -198,7 +198,7 @@ Selection survives page, sort and filter changes; the core keeps selected row id
 ## 8. Inline edit, add, remove
 
 - **Inline edit.** Frame adapter: each row can be its own `<turbo-frame>`; "edit" loads the form into it, "save" returns the row. Stream adapter: the response replaces the row by id.
-- **Add.** A stream response appends or prepends the row and updates the counter. With the frame adapter the default is to reload the results container with current state, so the new row lands where sort and filter put it.
+- **Add.** With the stream adapter the server gives one of three answers (decision 0002): `prepend` or `append` of the row (and the counter) when it fits at the start or end of the current page; `smart_listing_changed` on `tickets_results`, which reloads the results, when it belongs elsewhere; only the counter update when it does not match the filter. With the frame adapter the default is to reload the results container with current state, so the new row lands where sort and filter put it.
 - **Remove.** Stream remove by row id; the core drops the id from the selection and updates counts.
 - **Empty page after removing its last row:** the core loads the previous page (history replace).
 
@@ -239,7 +239,7 @@ On error the list keeps its previous content, the URL returns to the last succes
 ## 11. Performance requirements
 
 - Core has no runtime dependencies. Turbo is a peer dependency, needed only by Turbo adapters; Stimulus is a peer dependency of the overlay only.
-- Small bundle: a size budget for the core, enforced in CI (number to be agreed; target low single-digit kilobytes, minified and compressed).
+- Small bundle: a size budget for the core, enforced in CI (at most 5 kB minified and gzipped, enforced in CI from M1, decision 0012).
 - Event delegation: one set of listeners per list root, not per control or row. A list of 500 rows must not add 500 listeners.
 - One request at a time per list; a new one aborts the previous (Turbo does this for frames; other adapters through AbortSignal).
 - No layout reads inside write loops; no polling.
@@ -264,7 +264,7 @@ This is the boundary between the two halves of the gem: what the frontend sends 
 | Filters | Any other name under the namespace, taken from the control's name: `tickets[status]=open`, `tickets[tags][]=a&tickets[tags][]=b`. |
 | Empty values | Never sent, never written to the URL. Defaults (page 1, default sort) are omitted too, so the default view has a clean URL. |
 | Other lists | Their parameters are sent unchanged (section 4). The server ignores namespaces it is not rendering. |
-| Headers | Turbo adds `Turbo-Frame: tickets_results` for frame loads. The stream adapter sends `Accept: text/vnd.turbo-stream.html, text/html`. Every request made by the package (not plain links) carries `X-Smart-Listing: tickets`, so the server can render only that list. |
+| Headers | Frame loads and stream-adapter list loads carry `Turbo-Frame: tickets_results` (added by Turbo). `Accept: text/vnd.turbo-stream.html, text/html` is sent only on row operations with the stream adapter (decision 0001). Every request made by the package (not plain links) carries `X-Smart-Listing: tickets`; the backend uses it to render only that list (decision 0008). |
 | Non-GET requests | Row operations and bulk actions are ordinary Rails form submissions with the CSRF token; Turbo adds it for forms. |
 
 ### Responses per adapter
@@ -273,7 +273,7 @@ This is the boundary between the two halves of the gem: what the frontend sends 
 |---|---|---|
 | none | 200 | Full HTML page with the skeleton; controls pre-filled from the parameters. |
 | frame | 200 | HTML containing `<turbo-frame id="tickets_results">`. A full page is valid; a minimal layout for frame requests is recommended for speed. |
-| stream | 200, `text/vnd.turbo-stream.html` | List load: `update` on `tickets_results`. Row operations: `replace`, `append`, `prepend`, `remove` on row ids. Optional `update` on `tickets_count`. |
+| stream | 200 | List load: as frame, HTML containing `<turbo-frame id="tickets_results">`. Row operations, as `text/vnd.turbo-stream.html`: `replace` and `remove` on row ids; add per decision 0002: `prepend`/`append`, or `smart_listing_changed` on `tickets_results` (reload), or only the counter. Optional `update` on `tickets_count`. |
 
 **Results metadata.** The results container carries the facts the frontend cannot compute itself, used by "select all 12 000" (section 7) and the empty-page fallback (section 8). A page beyond the last returns 200 with no rows and the real `pages` value; the frontend then loads the last page.
 
@@ -308,6 +308,7 @@ Response: a redirect (303) back to the page with the current list state, or a st
 
 - The root contains the stream source element rendered by turbo-rails (`turbo_stream_from`).
 - "List changed" signal: a custom Turbo Stream action registered by the package, `<turbo-stream action="smart_listing_changed" target="tickets_results">`, with an empty template.
+- A `smart_listing_changed` in a stream response to a row operation always reloads; stale mode is broadcast-only.
 - On the signal the frontend reloads with its own parameters (reload mode) or sets `data-stale` (stale mode). It never inserts broadcast rows into a filtered list.
 
 ## 14. Development without the backend
@@ -369,7 +370,7 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 |-------|--------|----------------------------------------------------|
 | AC-07 | pass   | test/system/history_test.rb "typing adds no entry" |
 | AC-36 | pass   | core 3.9 kB min+gzip (esbuild)                     |
-| AC-27 | n/a    | SSE channel deferred, see issue #12                |
+| AC-15 | n/a    | none adapter: every reload is a full page load (decision 0015) |
 ```
 
 | ID | Area | Criterion |
@@ -397,10 +398,10 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 | AC-21 | Selection | Cancelling `smart-listing:before-bulk` prevents the bulk request. |
 | AC-22 | Selection | Removing a selected row drops its id from the selection and updates the count. |
 | AC-23 | Rows | Inline edit works with the frame and stream adapters; other rows, controls and selection are untouched. |
-| AC-24 | Rows | An added row appears where the current sort and filter place it. |
+| AC-24 | Rows | With the stream adapter, an added row that fits at the start or end of the current page is prepended or appended; one that belongs elsewhere makes the results reload, which places it where the current sort and filter put it; one that does not match the filter changes only the counter. With the frame adapter the added row appears where the current sort and filter place it. |
 | AC-25 | Rows | Removing the last row on page N (N > 1) loads page N-1 and replaces the history entry. |
 | AC-26 | Broadcast | Session B changes a record so it no longer matches session A's filter; A never shows the non-matching row, and reloads (reload mode) or gets `data-stale` and `smart-listing:stale` (stale mode). |
-| AC-27 | Broadcast | Under a burst of changes (for example 50 in 5 seconds) session A sends a bounded number of reloads, as set by spike 2's throttle. |
+| AC-27 | Broadcast | Under a burst of changes (for example 50 in 5 seconds) session A sends at most 1 reload per 2 seconds, and one final reload after the burst, so its rows end matching the server (decision 0004). |
 | AC-28 | Events | Every event in section 9 fires at the documented moment with the documented detail; cancelable events cancel. |
 | AC-29 | Events | A URL changed in `smart-listing:before-load` is the URL actually requested. |
 | AC-30 | Events | A custom adapter written only against the public contract (a test adapter in the repository) can be registered and used. |
@@ -421,7 +422,7 @@ The deliverable is accepted when all 46 criteria below are met; each is a single
 | AC-45 | Contract | The stub uses no code from the gem's Ruby side and is documented as the reference implementation of the contract. |
 | AC-46 | Contract | Any contract change made during development is written into section 13 in the same pull request. |
 
-AC-27 and AC-36 need numbers before they can be checked: the broadcast throttle and the core size budget.
+The numbers AC-27 and AC-36 need are set: decision 0004 (throttle) and decision 0012 (5 kB budget).
 
 ## 17. Decision log
 
