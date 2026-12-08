@@ -1,6 +1,6 @@
 # smart_listing 2.0 - frontend design
 
-25 lis 2026 · @Someone
+25 lis 2026
 
 Technical specification of the JavaScript part, for the developer who will build it. Concept with API examples, not a full reference. Backend (Ruby side) is out of scope, except the server contract the frontend depends on.
 
