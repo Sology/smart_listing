@@ -26,7 +26,9 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "size": "node scripts/check-size.mjs",
+    "check:package": "node scripts/check-package.mjs"
   },
   "peerDependencies": {
     "@hotwired/stimulus": "^3.2.0",
