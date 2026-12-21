@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["app/javascript/smart_listing/**/*.test.ts"]
+}

@@ -460,7 +460,7 @@ The numbers AC-27 and AC-36 need are set: decision 0004 (throttle) and decision 
 | 0015 | How three criteria are read | [0015-reading-of-three-criteria.md](decisions/0015-reading-of-three-criteria.md) |
 | 0016 | Environment | [0016-environment.md](decisions/0016-environment.md) |
 | 0017 | Repo layout: gem, JS package and demo app in one repo | [0017-repo-layout.md](decisions/0017-repo-layout.md) |
-| 0018 | Evidence tools for the M1 acceptance criteria (proposed) | [0018-evidence-tools.md](decisions/0018-evidence-tools.md) |
+| 0018 | Evidence tools for the M1 acceptance criteria | [0018-evidence-tools.md](decisions/0018-evidence-tools.md) |
 
 ### Before M0
 
