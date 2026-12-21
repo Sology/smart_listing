@@ -24,11 +24,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build/index.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "size": "node scripts/check-size.mjs",
-    "check:package": "node scripts/check-package.mjs"
+    "size": "node scripts/checks/size.mjs",
+    "check:package": "node scripts/checks/package.mjs"
   },
   "peerDependencies": {
     "@hotwired/stimulus": "^3.2.0",

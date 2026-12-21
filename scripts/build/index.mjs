@@ -1,4 +1,3 @@
-// Builds the npm package into dist/: ESM bundles with esbuild, then .d.ts files with tsc.
 import { execFileSync } from "node:child_process"
 import { rmSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -6,22 +5,20 @@ import { dirname, join } from "node:path"
 
 import { build } from "esbuild"
 
+import { bundleOptions, CORE_ENTRY } from "../lib/bundle.mjs"
+
 const require = createRequire(import.meta.url)
 const tsc = join(dirname(require.resolve("typescript/package.json")), "bin", "tsc")
 
 rmSync("dist", { recursive: true, force: true })
 
 await build({
+  ...bundleOptions,
   entryPoints: {
-    index: "app/javascript/smart_listing/index.ts",
+    index: CORE_ENTRY,
     stimulus: "app/javascript/smart_listing/stimulus.ts",
   },
   outdir: "dist",
-  bundle: true,
-  format: "esm",
-  minify: true,
-  target: "es2020",
-  external: ["@hotwired/turbo", "@hotwired/stimulus"],
   logLevel: "info",
 })
 

@@ -1,8 +1,8 @@
 // CI gate for AC-38: no runtime dependencies; Turbo and Stimulus are peer dependencies.
-// Usage: node scripts/check-package.mjs [path/to/package.json]
+// Usage: node scripts/checks/package.mjs [path/to/package.json]
 import { readFileSync } from "node:fs"
 
-const PEERS = ["@hotwired/turbo", "@hotwired/stimulus"]
+import { PEERS } from "../lib/bundle.mjs"
 
 const path = process.argv[2] ?? "package.json"
 const manifest = JSON.parse(readFileSync(path, "utf8"))
