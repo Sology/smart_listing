@@ -1,0 +1,48 @@
+{
+  "name": "smart_listing",
+  "version": "2.0.0-alpha.0",
+  "description": "AJAX lists (pagination, filtering, sorting, selection) for Rails with Turbo 8",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./stimulus": {
+      "types": "./dist/stimulus.d.ts",
+      "import": "./dist/stimulus.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@hotwired/stimulus": "^3.2.0",
+    "@hotwired/turbo": ">=8.0.10"
+  },
+  "peerDependenciesMeta": {
+    "@hotwired/stimulus": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@hotwired/stimulus": "^3.2.2",
+    "@hotwired/turbo": "^8.0.23",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
