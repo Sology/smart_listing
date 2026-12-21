@@ -1,6 +1,6 @@
 # Evidence tools for the M1 acceptance criteria
 
-Date: 2026-12-08 · Status: proposed · Issue: SL-67
+Date: 2026-12-08 · Status: accepted (project owner, SL-70, 2026-12-21) · Issue: SL-67
 
 ## Decision
 
