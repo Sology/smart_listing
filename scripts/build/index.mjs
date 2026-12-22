@@ -22,6 +22,15 @@ await build({
   logLevel: "info",
 })
 
+// The file for importmap: committed, loaded by the demo and shipped in the gem (decision 0005).
+// Not `smart_listing.js`: that is the logical name of the 1.x `smart_listing.coffee.erb`.
+await build({
+  ...bundleOptions,
+  entryPoints: [CORE_ENTRY],
+  outfile: "app/assets/javascripts/smart_listing.esm.js",
+  logLevel: "info",
+})
+
 execFileSync(
   process.execPath,
   [tsc, "-p", "tsconfig.build.json", "--emitDeclarationOnly"],
