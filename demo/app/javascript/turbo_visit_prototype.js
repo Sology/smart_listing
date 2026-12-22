@@ -58,13 +58,14 @@ document.addEventListener("change", ({ target }) => {
   if (root && ["filter", "per-page"].includes(target.dataset.smartListingControl)) loadFromForm(root, target.form)
 })
 
+// WHY: Turbo's frame submit listener on <html> stops propagation; only a capture listener runs first.
 document.addEventListener("submit", (event) => {
   const root = event.target.closest(ROOT)
   if (!root || !event.target.matches("[data-smart-listing-controls]")) return
 
   event.preventDefault()
   loadFromForm(root, event.target)
-})
+}, true)
 
 document.addEventListener("input", ({ target }) => {
   const root = target.closest(ROOT)

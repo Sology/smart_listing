@@ -141,6 +141,33 @@ RSpec.describe "AC-41 / spike 1: lists loaded with Turbo.visit", :js, type: :sys
     end
   end
 
+  it "G2, G3: keeps the sort when the form is submitted with Enter or Apply" do
+    by_title = Ticket.where("title LIKE '%fak%'").order(title: :asc).limit(25).ids
+    sorted_search = { "tickets" => { "sort" => "title", "direction" => "asc", "q" => "fak" } }
+    visit_frame_page
+    finish_visit { within_list("tickets") { click_link "Title" } }
+    expect_rows("tickets", Ticket.order(title: :asc).limit(25).ids)
+    page.execute_script(<<~JS)
+      window.searchLoads = 0
+      document.addEventListener("turbo:before-fetch-request", ({ detail }) => {
+        const prefetch = detail.fetchOptions.headers["X-Sec-Purpose"] === "prefetch"
+        if (!prefetch && detail.url.search.includes("fak")) window.searchLoads += 1
+      })
+    JS
+
+    expect do
+      finish_visit { within_list("tickets") { find_field("Search").send_keys("fak", :enter) } }
+      expect_query(sorted_search)
+      expect_rows("tickets", by_title)
+      sleep 0.6
+    end.to change { history_length }.by(1)
+    expect(page.evaluate_script("window.searchLoads")).to eq(1)
+
+    finish_visit { within_list("tickets") { click_button "Apply" } }
+    expect_query(sorted_search)
+    expect_rows("tickets", by_title)
+  end
+
   it "G4: shows the same view when its URL is opened in a new window" do
     matching_users = users_by_name(:desc, User.where("name LIKE '%an%' OR email LIKE '%an%'"))
     visit_frame_page
