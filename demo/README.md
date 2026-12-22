@@ -5,7 +5,7 @@ plain Ruby in `app/models/list_query.rb` plays the backend until the gem's Ruby 
 (`docs/frontend-spec.md`, sections 13 and 14).
 
 The lists on `/` use the `none` adapter: every control is a plain link or part of a GET form, and works without
-JavaScript.
+JavaScript. With JavaScript, the core builds the URL when the form is submitted.
 
 The page loads the package through importmap from the built file, `app/assets/javascripts/smart_listing.esm.js` in the
 repo root. After a change in the sources (`app/javascript/smart_listing/`), run `npm run build` in the repo root.
@@ -47,7 +47,7 @@ bundle exec rspec
 | Specs | Driver |
 |---|---|
 | `spec/system`, the default | `rack_test`: no browser and no JavaScript. `no_javascript_spec.rb` is the evidence for AC-02 |
-| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04, `turbo_visit_spec.rb` for AC-41 |
+| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04, `list_state_spec.rb` for AC-06 and AC-12, `turbo_visit_spec.rb` for AC-41 |
 | `spec/requests`, `spec/models` | none. `stub_contract_spec.rb` is the evidence for AC-44 |
 
 ## The stub is the reference implementation of the server contract
