@@ -4,7 +4,7 @@ A standalone Rails 8 app with two lists on one page, tickets and users, for the 
 plain Ruby in `app/models/list_query.rb` plays the backend until the gem's Ruby side exists
 (`docs/frontend-spec.md`, sections 13 and 14).
 
-Today the lists use the `none` adapter: every control is a plain link or part of a GET form, and works without
+The lists on `/` use the `none` adapter: every control is a plain link or part of a GET form, and works without
 JavaScript.
 
 The page loads the package through importmap from the built file, `app/assets/javascripts/smart_listing.esm.js` in the
@@ -31,6 +31,13 @@ bin/rails server
 
 Then open <http://localhost:3000>.
 
+## The page `/frame`
+
+<http://localhost:3000/frame> has the same two lists in turbo-frames, each load being a
+`Turbo.visit(url, { frame, action })`. It is the prototype of spike 1 (`docs/decisions/0007-spike-1-turbo-visit.md`).
+Its script, `app/javascript/turbo_visit_prototype.js`, is not part of the package: the frame adapter replaces it in
+milestone M2. Until then the package has no adapter `frame` registered, and the browser console warns about it.
+
 ## Test
 
 ```sh
@@ -40,7 +47,7 @@ bundle exec rspec
 | Specs | Driver |
 |---|---|
 | `spec/system`, the default | `rack_test`: no browser and no JavaScript. `no_javascript_spec.rb` is the evidence for AC-02 |
-| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04 |
+| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04, `turbo_visit_spec.rb` for AC-41 |
 | `spec/requests`, `spec/models` | none. `stub_contract_spec.rb` is the evidence for AC-44 |
 
 ## The stub is the reference implementation of the server contract
