@@ -1,0 +1,24 @@
+<%= content_tag container, id: "#{list.name}_results",
+      data: { smart_listing_results: "", smart_listing_total: list.total, smart_listing_page: list.page,
+              smart_listing_pages: list.pages } do %>
+  <div class="table">
+    <table>
+      <thead>
+        <tr>
+          <% sort_columns_by_heading.each do |heading, column| %>
+            <%= render "heading", list: list, heading: heading, column: column %>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% if list.rows.empty? %>
+          <tr><td colspan="<%= sort_columns_by_heading.size %>">No <%= list.name %></td></tr>
+        <% else %>
+          <%= render partial: "lists/#{list.name}_row", collection: list.rows, as: :record %>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= render "pagination", list: list, title: title %>
+<% end %>

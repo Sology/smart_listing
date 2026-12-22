@@ -1,6 +1,23 @@
-# URLs and form fields that change one list and leave the rest of the query string alone
-# (docs/frontend-spec.md, sections 4 and 13).
 module ListsHelper
+  TEXTS_BY_LIST_NAME = {
+    "tickets" => {
+      title: "Tickets",
+      sort_columns_by_heading: {
+        "Title" => "title", "Status" => "status", "Priority" => nil, "Tags" => nil, "Created" => "created_at"
+      }
+    },
+    "users" => {
+      title: "Users",
+      sort_columns_by_heading: {
+        "Name" => "name", "Email" => "email", "Role" => nil, "Active" => nil, "Created" => "created_at"
+      }
+    }
+  }.freeze
+
+  def list_texts(list)
+    TEXTS_BY_LIST_NAME.fetch(list.name)
+  end
+
   # The current URL with `changes` made to the list's state.
   def list_url(list, changes)
     url_with(outside_params(list) + list_params(list, list.state.merge(changes)))

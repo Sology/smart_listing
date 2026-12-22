@@ -63,6 +63,21 @@ jobs:
       - name: Prepare the test database
         run: bin/rails db:test:prepare
 
+      - name: AC-45 no code from the gem
+        run: |
+          absent() {
+            local status=0 no_match=1
+            grep -rn "$@" || status=$?
+            if [ "$status" -ne "$no_match" ]; then
+              echo "::error::The demo refers to the gem, or grep failed (status $status)"
+              return 1
+            fi
+          }
+          code=(app config db)
+          if [ -d lib ]; then code+=(lib); fi
+          absent 'SmartListing::' "${code[@]}"
+          absent -w 'smart_listing' Gemfile Gemfile.lock
+
       # The `:js` specs use the Chrome that comes with the runner image.
       - name: Specs
         run: bundle exec rspec

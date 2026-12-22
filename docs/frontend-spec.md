@@ -323,7 +323,7 @@ The frontend does not wait for the gem's Ruby side: it is built against a stub t
 - Rows come from fixtures in memory or SQLite (a few hundred rows, enough for paging and the 500-row checks). Filtering, sorting and paging are plain Ruby on that data.
 - Responses are rendered by hand to match section 13, for every adapter.
 - Real Rails, Turbo, turbo-rails and Action Cable. Only the gem's Ruby side is missing.
-- The stub logs every request and rejects parameters outside the contract, so wrong requests fail loudly instead of passing by accident.
+- The stub logs every request and answers 400 to parameters outside the contract, bad values of the reserved parameters included, so wrong requests fail loudly instead of passing by accident. Empty and default values are rejected only with `X-Smart-Listing`, because the form without JavaScript sends them.
 
 ### Order of work
 

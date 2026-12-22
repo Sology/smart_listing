@@ -125,17 +125,6 @@ RSpec.describe "The list skeleton", type: :request do
     expect(results.css("[data-smart-listing-row]")).to be_empty
   end
 
-  ["tickets=x", "tickets[]=x", "tickets[q][]=x", "tickets[q][a]=x", "tickets[page]=-1", "tickets[page]=x",
-   "tickets[tags]=x", "tickets[tags][a]=x", "tickets[sort]=id", "tickets[per_page]=0"].each do |query|
-    it "answers #{query} with the default list" do
-      get "/?#{query}"
-
-      expect(response).to have_http_status(:ok)
-      expect(root("tickets").css("[data-smart-listing-row]").size).to eq(25)
-      expect(root("tickets").at_css("a[data-smart-listing-control='reset']")["href"]).to eq("/")
-    end
-  end
-
   it "escapes markup in a parameter" do
     markup = %("><script>alert(1)</script>)
     get root_path(tickets: { q: markup }, other: markup, markup => "x")

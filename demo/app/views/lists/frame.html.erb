@@ -1,0 +1,3 @@
+<% @lists.each do |list| %>
+  <%= render "results", list: list, container: :"turbo-frame", **list_texts(list) %>
+<% end %>

@@ -41,4 +41,62 @@ bundle exec rspec
 |---|---|
 | `spec/system`, the default | `rack_test`: no browser and no JavaScript. `no_javascript_spec.rb` is the evidence for AC-02 |
 | `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04 |
-| `spec/requests`, `spec/models` | none |
+| `spec/requests`, `spec/models` | none. `stub_contract_spec.rb` is the evidence for AC-44 |
+
+## The stub is the reference implementation of the server contract
+
+This section is for the developer of the gem's Ruby side. The contract is `docs/frontend-spec.md`, section 13. The stub
+satisfies it without any code from the gem (AC-45, checked in CI), so where the text leaves a doubt, look at what the
+stub answers.
+
+| File | What it does |
+|---|---|
+| `app/controllers/lists_controller.rb` | Reads the headers, rejects or answers, writes the log line |
+| `app/models/list_contract.rb` | Says what in a list's parameters is outside the contract |
+| `app/models/list_query.rb` | Filters, sorts and pages the rows; gives the total, the page and the page count |
+| `app/models/ticket_list.rb`, `user_list.rb` | One list each: filters, sortable columns, defaults, choices per page |
+| `app/helpers/lists_helper.rb` | The links and hidden inputs, without empty values and defaults |
+| `app/views/lists/_root.html.erb`, `_results.html.erb` | The skeleton, and the results with their metadata |
+
+### Responses
+
+| Request | Answer |
+|---|---|
+| Neither header | The full page with both lists |
+| `X-Smart-Listing: tickets` | The full page with only that list |
+| `Turbo-Frame: tickets_results`, with or without `X-Smart-Listing: tickets` | Only `<turbo-frame id="tickets_results">`, in the minimal layout of turbo-rails |
+
+A list that is not in the answer is not queried. Row operations, bulk actions and broadcast are not in the stub yet.
+
+### What is rejected
+
+The answer is 400 in plain text, one violation a line, for:
+
+- a name under the list's namespace that is neither a reserved parameter nor a filter of the list: `tickets[foo]=x`;
+- the wrong shape: `tickets=x`, `tickets[q][]=x`, `tickets[tags]=x`;
+- a bad value of a reserved parameter: `tickets[page]=0`, or a `sort`, `direction` or `per_page` the list does not have;
+- `sort` without `direction`, or the reverse;
+- an empty or default value in a request with `X-Smart-Listing`: the package never sends them;
+- a `Turbo-Frame` or `X-Smart-Listing` that names no list here, or two that name different lists.
+
+Accepted: empty and default values without `X-Smart-Listing`, because the form without JavaScript sends them; any search
+text and filter value; a page past the last, which has no rows. Ignored: other namespaces, top-level parameters and the
+parameters of a list that is not in the answer.
+
+### The request log
+
+Each request writes one line to the Rails log, `log/development.log` for a local run:
+
+```
+[stub] accepted GET /?tickets[page]=2 Turbo-Frame="tickets_results" X-Smart-Listing="tickets"
+[stub] rejected GET /?tickets[foo]=x Turbo-Frame=nil X-Smart-Listing=nil: tickets[foo] is not in the contract
+```
+
+To find the rejected ones after a run:
+
+```sh
+grep -F '[stub] rejected' log/development.log
+```
+
+A query string that Rails cannot parse, such as `tickets=x&tickets[a]=1`, is logged as rejected too, with Rails' message
+in place of the violations. Its answer is the 400 of Rails itself, not the stub's plain text.
