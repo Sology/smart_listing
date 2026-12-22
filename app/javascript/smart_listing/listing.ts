@@ -7,6 +7,11 @@ const LINK_PARAMS = new Map<string | null, string>([
   ["per-page", "per_page"],
 ])
 
+interface Load {
+  url: URL
+  history: Policy["history"]
+}
+
 export class Listing {
   readonly name: string
   readonly element: HTMLElement
@@ -29,26 +34,27 @@ export function listen(listing: Listing, adapter: Adapter): () => void {
   const root = listing.element
   const listeners = new AbortController()
   let lastLoad = new AbortController()
-  let urlInFlight: URL | undefined
+  let inFlight: Load | undefined
   let debounce: ReturnType<typeof setTimeout> | undefined
 
   const load = (history: Policy["history"], urlFrom: (base: URL) => URL): URL => {
     clearTimeout(debounce)
-    const url = urlFrom(urlInFlight ?? new URL(location.href))
+    const url = urlFrom(inFlight?.url ?? new URL(location.href))
+    // WHY: an aborted advance load wrote no history entry, so the load that replaces it has to add it
+    inFlight = { url, history: inFlight?.history === "advance" ? "advance" : history }
     lastLoad.abort()
     lastLoad = new AbortController()
-    urlInFlight = url
-    void callAdapter(url, history, lastLoad.signal)
+    void callAdapter(inFlight, lastLoad.signal)
     return url
   }
 
-  const callAdapter = async (url: URL, history: Policy["history"], signal: AbortSignal): Promise<void> => {
+  const callAdapter = async (current: Load, signal: AbortSignal): Promise<void> => {
     try {
-      await adapter.load(url, { history, signal })
+      await adapter.load(current.url, { history: current.history, signal })
     } catch (error) {
       if (!signal.aborted) throw error
     } finally {
-      if (urlInFlight === url) urlInFlight = undefined
+      if (inFlight === current) inFlight = undefined
     }
   }
 
@@ -105,7 +111,7 @@ export function listen(listing: Listing, adapter: Adapter): () => void {
   const pageshow = (event: PageTransitionEvent): void => {
     if (!event.persisted && !isBackOrForward()) return
     clearTimeout(debounce)
-    urlInFlight = undefined
+    inFlight = undefined
     writeState(new URL(location.href))
   }
 

@@ -166,6 +166,22 @@ describe("typing in a search", () => {
 
     expect(requested()).toEqual([["?tickets[q]=fak", "advance"]])
   })
+
+  it("adds the history entry of an unfinished filter load it aborts, and replaces it afterwards", async () => {
+    await render(CONTROLS)
+    change(named("status"), "open")
+
+    type("f")
+    vi.runAllTimers()
+    type("fa")
+    vi.runAllTimers()
+    loads[2]?.resolve()
+    await pendingWorkDone()
+    type("fak")
+    vi.runAllTimers()
+
+    expect(loads.map(({ history }) => history)).toEqual(["advance", "advance", "advance", "replace"])
+  })
 })
 
 describe("change of a control", () => {
