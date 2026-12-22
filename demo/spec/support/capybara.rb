@@ -6,7 +6,7 @@ RSpec.configure do |config|
     if example.metadata[:js]
       # Chrome's sandbox does not start on the CI runner.
       browser_options = ENV["CI"] ? { "no-sandbox" => nil } : {}
-      driven_by :cuprite, options: { js_errors: true, browser_options: browser_options }
+      driven_by :cuprite, options: { js_errors: true, process_timeout: 30, browser_options: browser_options }
     else
       driven_by :rack_test
     end
