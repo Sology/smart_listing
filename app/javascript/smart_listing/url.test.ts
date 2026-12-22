@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { paramName, requestUrl } from "./url"
+import { paramName, requestUrl, resetUrl, stateValues } from "./url"
 
 type Entries = [string, string][]
 
@@ -165,5 +165,78 @@ describe("AC-12: a change of search, filter or per-page goes back to page 1", ()
     const base: Entries = [...page3, ["tickets[tags][]", "bug"], ["tickets[tags][]", "billing"]]
 
     expect(request(base, { "tickets[tags][]": ["billing", "bug"] })).toContainEqual(["tickets[page]", "3"])
+  })
+})
+
+describe("resetUrl", () => {
+  function reset(base: Entries, fieldNames: string[], list = tickets): Entries {
+    return [...resetUrl(url(base), fieldNames, list).searchParams]
+  }
+
+  it("removes only the parameters under the prefix", () => {
+    const base: Entries = [
+      ["tickets[q]", "fak"],
+      ["users[q]", ""],
+      ["tickets[unknown]", "x"],
+      ["utm", "mail"],
+      ["tickets[tags][]", "bug"],
+      ["q", "top"],
+    ]
+
+    expect(reset(base, [])).toEqual([
+      ["users[q]", ""],
+      ["utm", "mail"],
+      ["q", "top"],
+    ])
+  })
+
+  it("removes fields, defaults and reserved names under an empty key", () => {
+    const base: Entries = [
+      ["status", "open"],
+      ["state", "closed"],
+      ["q", "fak"],
+      ["page", "3"],
+      ["per_page", "10"],
+      ["sort", "title"],
+      ["direction", "asc"],
+      ["utm", "mail"],
+      ["users[q]", "ania"],
+    ]
+
+    expect(reset(base, ["status"], unprefixed)).toEqual([
+      ["utm", "mail"],
+      ["users[q]", "ania"],
+    ])
+  })
+
+  it("drops the hash and leaves the base as it is", () => {
+    const base = url([["tickets[q]", "fak"]], "#row-7")
+    const href = base.href
+
+    expect(resetUrl(base, [], tickets).href).toBe("http://localhost/list")
+    expect(base.href).toBe(href)
+  })
+})
+
+describe("stateValues", () => {
+  it("gives the values in the URL, without the empty ones", () => {
+    const current = url([
+      ["tickets[per_page]", "50"],
+      ["tickets[tags][]", "bug"],
+      ["tickets[tags][]", ""],
+      ["tickets[tags][]", "billing"],
+    ])
+
+    expect(stateValues(current, "tickets[per_page]", tickets)).toEqual(["50"])
+    expect(stateValues(current, "tickets[tags][]", tickets)).toEqual(["bug", "billing"])
+  })
+
+  it.each([
+    ["an absent parameter", url([])],
+    ["an empty parameter", url(["per_page", "page", "status"].map((name) => [`tickets[${name}]`, ""]))],
+  ])("gives the default for %s, or nothing without one", (_, current) => {
+    expect(stateValues(current, "tickets[per_page]", tickets)).toEqual(["25"])
+    expect(stateValues(current, "tickets[page]", tickets)).toEqual(["1"])
+    expect(stateValues(current, "tickets[status]", tickets)).toEqual([])
   })
 })
