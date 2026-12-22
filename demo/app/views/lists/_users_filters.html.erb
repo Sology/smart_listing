@@ -1,0 +1,12 @@
+<div class="field">
+  <%= label_tag "users_role", "Role" %>
+  <%= select_tag "users[role]",
+        options_for_select([["Any", ""], *User::ROLES.map { |role| [role.humanize, role] }], list.filter(:role).to_s),
+        id: "users_role", data: { smart_listing_control: "filter" } %>
+</div>
+
+<div class="field">
+  <%= label_tag "users_active", "Active" %>
+  <%= select_tag "users[active]", options_for_select([["Any", ""], %w[Yes true], %w[No false]], list.filter(:active).to_s),
+        id: "users_active", data: { smart_listing_control: "filter" } %>
+</div>

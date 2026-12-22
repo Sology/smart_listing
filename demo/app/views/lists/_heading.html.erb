@@ -1,0 +1,8 @@
+<% if column %>
+  <% sorted = { "asc" => "ascending", "desc" => "descending" }[list.direction] if list.sort == column %>
+  <%= tag.th scope: "col", aria: { sort: sorted } do %>
+    <%= link_to heading, sort_url(list, column), data: { smart_listing_control: "sort", smart_listing_sort: column } %>
+  <% end %>
+<% else %>
+  <th scope="col"><%= heading %></th>
+<% end %>

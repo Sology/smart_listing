@@ -1,0 +1,25 @@
+<div class="field">
+  <%= label_tag "tickets_status", "Status" %>
+  <%= select_tag "tickets[status]",
+        options_for_select([["Any", ""], *Ticket::STATUSES.map { |status| [status.humanize, status] }], list.filter(:status).to_s),
+        id: "tickets_status", data: { smart_listing_control: "filter" } %>
+</div>
+
+<fieldset>
+  <legend>Priority</legend>
+  <% ["", *Ticket::PRIORITIES].each do |priority| %>
+    <% id = "tickets_priority_#{priority.presence || "any"}" %>
+    <%= radio_button_tag "tickets[priority]", priority, priority == list.filter(:priority).to_s,
+          id: id, data: { smart_listing_control: "filter" } %>
+    <%= label_tag id, priority.presence&.humanize || "Any" %>
+  <% end %>
+</fieldset>
+
+<fieldset>
+  <legend>Tags</legend>
+  <% Ticket::TAGS.each do |ticket_tag| %>
+    <%= check_box_tag "tickets[tags][]", ticket_tag, list.filter(:tags).include?(ticket_tag),
+          id: "tickets_tags_#{ticket_tag}", data: { smart_listing_control: "filter" } %>
+    <%= label_tag "tickets_tags_#{ticket_tag}", ticket_tag.humanize %>
+  <% end %>
+</fieldset>

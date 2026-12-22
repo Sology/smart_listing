@@ -1,0 +1,20 @@
+source "https://rubygems.org"
+
+ruby file: ".ruby-version"
+
+gem "rails", "~> 8.1"
+gem "importmap-rails"
+gem "propshaft"
+gem "puma"
+gem "sqlite3"
+gem "stimulus-rails"
+gem "turbo-rails"
+
+group :development, :test do
+  gem "rspec-rails"
+end
+
+group :test do
+  gem "capybara"
+  gem "cuprite"
+end

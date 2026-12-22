@@ -1,0 +1,27 @@
+# 520 rows, because the performance checks need a page of 500. db/seeds.rb loads the same file.
+# Every value comes from the index, so each run has the same rows.
+<%
+  subjects = [
+    "Missing faktura for order",
+    "Cannot log in to account",
+    "Refund for order",
+    "Wrong address on order",
+    "Correct the faktura for order",
+    "Late delivery of order",
+    "Error on the page of order"
+  ]
+%>
+<% 520.times do |i| %>
+<%
+  tags = Ticket::TAGS.select.with_index { |_tag, bit| (i / 5)[bit] == 1 }
+  created_at = Time.utc(2026, 1, 1) + (i * 37 % 520).hours
+%>
+ticket_<%= i + 1 %>:
+  id: <%= i + 1 %>
+  title: <%= subjects[i % subjects.size] %> <%= 1001 + i %>
+  status: <%= Ticket::STATUSES[i % 3] %>
+  priority: <%= Ticket::PRIORITIES[i / 3 % 3] %>
+  tags: <%= tags.to_json %>
+  created_at: <%= created_at.to_fs(:db) %>
+  updated_at: <%= created_at.to_fs(:db) %>
+<% end %>

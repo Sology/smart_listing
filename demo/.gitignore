@@ -1,0 +1,9 @@
+# The root .gitignore ignores these two at every depth; the demo needs them.
+!.rspec
+!.ruby-version
+
+/.bundle/
+/config/master.key
+/db/*.sqlite3*
+/log/
+/tmp/

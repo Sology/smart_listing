@@ -39,3 +39,27 @@ jobs:
 
       - name: Core size budget (5 kB min+gzip)
         run: npm run size
+
+  demo:
+    name: Demo app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demo
+    env:
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.4.9
+          bundler-cache: true
+          working-directory: demo
+
+      - name: Prepare the test database
+        run: bin/rails db:test:prepare
+
+      # The `:js` specs use the Chrome that comes with the runner image.
+      - name: Specs
+        run: bundle exec rspec

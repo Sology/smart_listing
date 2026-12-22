@@ -1,0 +1,7 @@
+<h1>smart_listing demo</h1>
+
+<%= render "root", list: @tickets, title: "Tickets",
+      columns: { "Title" => "title", "Status" => "status", "Priority" => nil, "Tags" => nil, "Created" => "created_at" } %>
+
+<%= render "root", list: @users, title: "Users",
+      columns: { "Name" => "name", "Email" => "email", "Role" => nil, "Active" => nil, "Created" => "created_at" } %>

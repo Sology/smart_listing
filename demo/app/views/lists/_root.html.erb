@@ -1,0 +1,51 @@
+<%# The skeleton of docs/frontend-spec.md, section 3. `columns` maps a heading to its sort column, or nil. %>
+<div data-smart-listing="<%= list.name %>"
+     data-smart-listing-adapter="none"
+     data-smart-listing-url-key="<%= list.name %>"
+     data-smart-listing-defaults="<%= URI.encode_www_form(list.defaults) %>">
+  <h2><%= title %></h2>
+
+  <form action="<%= request.path %>" method="get" data-smart-listing-controls>
+    <%# A GET form drops the query of its action, so everything the controls do not hold is sent as hidden inputs:
+        the list's own sort, and the parameters of the rest of the page. The page is left out: a submit goes to page 1. %>
+    <%= hidden_params(list) %>
+
+    <div class="field">
+      <%= label_tag "#{list.name}_q", "Search" %>
+      <%= search_field_tag "#{list.name}[q]", list.q, id: "#{list.name}_q", data: { smart_listing_control: "search" } %>
+    </div>
+
+    <%= render "#{list.name}_filters", list: list %>
+    <%= render "per_page", list: list %>
+
+    <button type="submit">Apply</button>
+    <%= link_to "Reset", reset_url(list), data: { smart_listing_control: "reset" } %>
+  </form>
+
+  <div id="<%= list.name %>_results"
+       data-smart-listing-results
+       data-smart-listing-total="<%= list.total %>"
+       data-smart-listing-page="<%= list.page %>"
+       data-smart-listing-pages="<%= list.pages %>">
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <% columns.each do |heading, column| %>
+              <%= render "heading", list: list, heading: heading, column: column %>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% if list.rows.empty? %>
+            <tr><td colspan="<%= columns.size %>">No <%= list.name %></td></tr>
+          <% else %>
+            <%= render partial: "lists/#{list.name}_row", collection: list.rows, as: :record %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <%= render "pagination", list: list, title: title %>
+  </div>
+</div>

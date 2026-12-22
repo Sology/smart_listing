@@ -1,0 +1,7 @@
+<tr id="<%= dom_id(record) %>" data-smart-listing-row="<%= record.id %>">
+  <td><%= record.name %></td>
+  <td><%= record.email %></td>
+  <td><%= record.role.humanize %></td>
+  <td><%= record.active ? "Yes" : "No" %></td>
+  <td><%= record.created_at.to_fs(:db) %></td>
+</tr>
