@@ -166,13 +166,13 @@ The adapter changes the URL only on a successful response. The full contract is 
 
 ## 6. Controls
 
-A control is any element with `data-smart-listing-control`. Custom controls need no JavaScript: any element with the attribute and a `name` becomes part of the state. The `name` is the exact URL parameter, prefix included (decision 0021).
+A control is any element with `data-smart-listing-control`. Custom controls need no JavaScript: any element with the attribute and a `name` becomes part of the state. The `name` is the exact URL parameter, prefix included (decision 0021). The value of an element that is not a native field is its `value` property when that is a string or an array of strings, else its `value` attribute; with neither, or with a `disabled` attribute, it is left out. Links and buttons give no value.
 
 | Control | Attribute value | Behaviour |
 |---|---|---|
 | Search | `search` | Debounced (default 300 ms, `data-smart-listing-debounce`), resets page to 1, history replace |
 | Filter | `filter` | Any input, select, checkbox group or radio; resets page to 1 |
-| Sort | `sort` | Link or button with `data-smart-listing-sort="column"`; toggles direction; exposes `aria-sort` |
+| Sort | `sort` | Link or button with `data-smart-listing-sort="column"`; toggles direction; the core sets `aria-sort` on the control's column header (`th` or `role="columnheader"`), from the URL or the defaults |
 | Page | `page` | Link; works as a plain link with the none adapter |
 | Per page | `per-page` | Select or links; resets page to 1 |
 | Reset | `reset` | Clears the list's namespace from the URL |
