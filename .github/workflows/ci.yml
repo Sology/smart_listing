@@ -34,6 +34,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Committed importmap file is current
+        run: git diff --exit-code -- app/assets/javascripts/smart_listing.esm.js
+
       - name: AC-38 package manifest
         run: npm run check:package
 

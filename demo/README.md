@@ -7,6 +7,9 @@ plain Ruby in `app/models/list_query.rb` plays the backend until the gem's Ruby 
 Today the lists use the `none` adapter: every control is a plain link or part of a GET form, and works without
 JavaScript.
 
+The page loads the package through importmap from the built file, `app/assets/javascripts/smart_listing.esm.js` in the
+repo root. After a change in the sources (`app/javascript/smart_listing/`), run `npm run build` in the repo root.
+
 ## Setup
 
 You need Ruby 3.4.9 (see `.ruby-version`) and, for the browser specs, Chrome. Run every command in this directory: the
@@ -37,7 +40,7 @@ bundle exec rspec
 | Specs | Driver |
 |---|---|
 | `spec/system`, the default | `rack_test`: no browser and no JavaScript. `no_javascript_spec.rb` is the evidence for AC-02 |
-| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome |
+| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04 |
 | `spec/requests`, `spec/models` | none. `stub_contract_spec.rb` is the evidence for AC-44 |
 
 ## The stub is the reference implementation of the server contract
