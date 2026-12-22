@@ -22,6 +22,7 @@ Sources in `app/javascript/smart_listing/`:
 | `adapters/adapter.ts` | The `Adapter` type (decision 0020) |
 | `adapters/registry.ts` | Adapter name → class |
 | `adapters/none.ts` | The none adapter |
+| `testing/fetch_adapter.ts` | The test adapter for AC-30, written only against the public contract; not published |
 
 History policy has no module: it is a column in the `controls.ts` table plus the `data-smart-listing-history` override. List state has none either: section 4 forbids a second copy, so state is what `controls.ts` and `url.ts` read.
 
