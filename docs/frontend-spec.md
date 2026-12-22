@@ -58,12 +58,13 @@ One skeleton for every adapter. The gem's Ruby helper renders it from the adapte
 ```html
 <div data-smart-listing="tickets"            <!-- root; value = list name -->
      data-smart-listing-adapter="frame"
-     data-smart-listing-url-key="tickets">   <!-- URL parameter prefix -->
+     data-smart-listing-url-key="tickets"    <!-- URL parameter prefix -->
+     data-smart-listing-defaults="sort=created_at&direction=desc&per_page=25">
 
   <!-- controls: OUTSIDE the results container, never replaced -->
   <form data-smart-listing-controls>
-    <input type="search" name="q" data-smart-listing-control="search">
-    <select name="status" data-smart-listing-control="filter">...</select>
+    <input type="search" name="tickets[q]" data-smart-listing-control="search">
+    <select name="tickets[status]" data-smart-listing-control="filter">...</select>
   </form>
 
   <!-- results container: the only adapter-specific element -->
@@ -94,7 +95,7 @@ One skeleton for every adapter. The gem's Ruby helper renders it from the adapte
 ### State model
 
 - List state = the values of its controls: search text, filters, sort, page, per-page.
-- The core reads state from controls and from the current URL; it keeps no second copy that could drift.
+- The core reads state from controls and from the current URL; it keeps no second copy that could drift. While a load is in flight, its URL stands in for the current one (decision 0021).
 - Selection is not part of the URL state (see section 7).
 
 ### URL keys, configurable per list
@@ -103,7 +104,7 @@ One skeleton for every adapter. The gem's Ruby helper renders it from the adapte
 |---|---|---|
 | `tickets` (default: list name) | Parameters namespaced by prefix | `?tickets[page]=2&tickets[q]=fak` |
 | `""` (empty) | No prefix; for a single main list on a page | `?page=2&q=fak` |
-| `none` | List does not write to the URL (embedded widget). Breaks the invariant on purpose; must be explicit; the list may load from another path (decision 0010). | - |
+| `none` | List does not write to the URL (embedded widget). Breaks the invariant on purpose; must be explicit; the list may load from another path (decision 0010), given in `data-smart-listing-src` (decision 0021). | - |
 
 **Several lists on one page.** Turbo records the URL of the frame request in history, so the request for one list must carry the current parameters of every other list. Example: Bartek has users sorted by name (`users[sort]=name`) and moves to page 2 of tickets; the request is `?users[sort]=name&tickets[page]=2`, and after "back" users are still sorted by name. Rule: the request URL = current location parameters, with this list's namespace replaced.
 
@@ -122,7 +123,7 @@ An adapter owns transport only: it turns "load this URL with this history mode" 
 
 ```js
 class Adapter {
-  /** Called once when a list is bound. Open connections here. */
+  /** Called once when a list is bound, with the object SmartListing.get() returns. Open connections here. */
   connect(listing) {}
 
   /** Called when the list leaves the DOM. Close connections, abort requests. */
@@ -132,31 +133,32 @@ class Adapter {
    * Load the list for `url`.
    * @param {URL} url  fully built by the core
    * @param {{ history: "advance" | "replace", signal: AbortSignal }} options
-   * @returns {Promise<void>}  resolves after the DOM is updated
+   * @returns {Promise<void>}  resolves after the DOM is updated; rejects with an
+   *   Error (optional `status`) and leaves the DOM unchanged; ignored after abort
    */
   load(url, options) {}
-
-  /** Optional: submit a row form (inline edit, add, remove, bulk action). */
-  submit(form, options) {}
 }
 
 SmartListing.registerAdapter("my-adapter", MyAdapter)
 ```
 
+The adapter changes the URL only on a successful response. The full contract is decision 0020. It has no `submit()` for row forms: Turbo handles them, and the method can be added if a later milestone needs it.
+
 | Adapter | Response from Rails | How it works | Status |
 |---|---|---|---|
 | none | Full HTML page | Plain links and form GET. Baseline: every list must work with it; allows system tests without a browser. | v1 |
-| frame | HTML with a matching `<turbo-frame>` | Calls `Turbo.visit(url, { frame, action })` or lets Turbo handle the link or form (decision 0007). Turbo fetches, aborts the previous request, replaces the frame, writes history. | v1, default |
+| frame | HTML with a matching `<turbo-frame>` | Calls `Turbo.visit(url, { frame, action })` for every load (decisions 0007 and 0019). Turbo fetches, aborts the previous request, replaces the frame, writes history. | v1, default |
 | stream | HTML with a matching `<turbo-frame>` for list loads; `text/vnd.turbo-stream.html` for row operations | List loads go through the frame, as with frame: Turbo fetches, replaces the frame, writes history (decision 0001). Row operations (inline edit, add, remove) and the counter answer with Turbo Streams. | v1 |
 | broadcast | Turbo Streams over Action Cable (Server-Sent Events later, decision 0003) | Live list when another user changes a record. | v1 |
 | json | JSON | For apps that render on their own side (React, Vue). Risk of scope growth. | later |
 
 ### Frame adapter details
 
-- **Turbo does:** fetch, abort of the previous request, frame replacement, `aria-busy` / `busy` on the frame, history entry through `data-turbo-action`.
-- **The core does:** build the URL, debounce search, translate Turbo events (`turbo:before-fetch-request`, `turbo:frame-load`, `turbo:fetch-request-error`, `turbo:frame-missing`) into `smart-listing:*` events, rebind after `turbo:load`.
+- **Turbo does:** fetch, abort of the previous request, frame replacement, `aria-busy` / `busy` on the frame, history entry from the `action` given to `Turbo.visit`.
+- **The adapter does:** turn Turbo events (`turbo:frame-load`, `turbo:fetch-request-error`, `turbo:frame-missing`) into the outcome of `load()` (decision 0020), and add the `X-Smart-Listing` header in `turbo:before-fetch-request`.
+- **The core does:** build the URL, debounce search, dispatch `smart-listing:*` events from the outcome of `load()`, rebind after `turbo:load`.
 - **Back and forward:** Turbo restores the whole page from the URL and the server renders it from parameters, so the invariant holds with no extra JavaScript. The core exempts a page from Turbo's snapshot cache when it has a list with a URL key; documented in the package README, and it can be turned off (decision 0014).
-- Links and forms get their own `data-turbo-action` from the history policy. Programmatic loads (search typing, which is not a link) are the friction point, solved by `Turbo.visit(url, { frame, action })` (decision 0007).
+- The core handles every control itself and passes the history mode to the adapter, so links and search typing take the same path: `Turbo.visit(url, { frame, action })` (decisions 0007 and 0019).
 
 **Broadcast: the filter mismatch problem.** Ania filters tickets by "status: open". Bartek closes ticket 42. A plain broadcast replaces row 42 in Ania's list with a closed ticket that no longer matches her filter. Proposed: the broadcast never inserts or replaces rows directly. It sends a "list changed" signal, and the adapter reloads the results with Ania's current parameters (reload mode) or marks the list stale with an attribute so the app can show "new changes, refresh" (stale mode). Morphing (`refresh="morph"`, Turbo 8) earns its place here: the reload keeps expanded rows and scroll position.
 
@@ -164,7 +166,7 @@ SmartListing.registerAdapter("my-adapter", MyAdapter)
 
 ## 6. Controls
 
-A control is any element with `data-smart-listing-control`. Custom controls need no JavaScript: any element with the attribute and a `name` becomes part of the state.
+A control is any element with `data-smart-listing-control`. Custom controls need no JavaScript: any element with the attribute and a `name` becomes part of the state. The `name` is the exact URL parameter, prefix included (decision 0021).
 
 | Control | Attribute value | Behaviour |
 |---|---|---|
@@ -209,7 +211,7 @@ Events are dispatched on the list root and bubble; naming follows Turbo.
 | Event | When | Cancelable | detail |
 |---|---|---|---|
 | `smart-listing:connect` | List bound | no | `{ listing }` |
-| `smart-listing:before-load` | Before a request | yes | `{ url, history, trigger }`; URL can be changed |
+| `smart-listing:before-load` | Before a request | yes | `{ url, history, trigger }`; URL can be changed; `trigger` is the control's attribute value, or `load`, `reload`, `reset` (decision 0019) |
 | `smart-listing:load` | DOM updated | no | `{ url }` |
 | `smart-listing:error` | Server error, timeout, network | no | `{ url, status, error }` |
 | `smart-listing:selection-change` | Selection changed | no | `{ ids, count, mode }` |
@@ -222,12 +224,12 @@ Other extension points:
 - Custom adapters through `SmartListing.registerAdapter()` and the contract in section 5.
 - Custom controls through data attributes, no JavaScript.
 - Loading and state in CSS through attributes on the root (section 10).
-- Programmatic API: `SmartListing.get("tickets")` returns the listing; `listing.load({ page: 3 })`, `listing.reset()`, `listing.selection`.
+- Programmatic API: `SmartListing.get("tickets")` returns the listing; `listing.load({ page: 3 })`, `listing.reload()`, `listing.reset()`, `listing.selection`.
 - Stimulus subclassing: lifecycle methods on `SmartListingController` mirror the events (`beforeLoad`, `loaded`, `failed`, `selectionChanged`).
 
 ## 10. Loading and errors
 
-On error the list keeps its previous content, the URL returns to the last successful state, `smart-listing:error` fires and the application shows the message; the package renders no error UI.
+On error the list keeps its previous content, the URL returns to the last successful state, `smart-listing:error` fires and the application shows the message; the package renders no error UI. The controls keep what the user entered, so the next change tries again; this is a deliberate exception to the invariant in section 4 (decision 0021).
 
 | Attribute on root | Meaning |
 |---|---|
@@ -261,8 +263,8 @@ This is the boundary between the two halves of the gem: what the frontend sends 
 |---|---|
 | Method and path | List loads are GET to the current page path. It must stay the page path, unless the list has `data-smart-listing-url-key="none"` (decision 0010), because the frame adapter writes the request URL to history. |
 | Reserved parameters | `tickets[q]` search, `tickets[page]` (1-based), `tickets[per_page]`, `tickets[sort]` column name, `tickets[direction]` asc or desc. Single-column sort in v1. |
-| Filters | Any other name under the namespace, taken from the control's name: `tickets[status]=open`, `tickets[tags][]=a&tickets[tags][]=b`. |
-| Empty values | Never sent, never written to the URL. Defaults (page 1, default sort) are omitted too, so the default view has a clean URL. |
+| Filters | Any other name under the namespace, the control's exact `name`: `tickets[status]=open`, `tickets[tags][]=a&tickets[tags][]=b`. |
+| Empty values | Never sent, never written to the URL. Defaults (page 1, default sort) are omitted too, so the default view has a clean URL. The server gives the defaults on the root, without the prefix: `data-smart-listing-defaults="sort=created_at&direction=desc&per_page=25"`; `sort` and `direction` are omitted only together (decision 0021). |
 | Other lists | Their parameters are sent unchanged (section 4). The server ignores namespaces it is not rendering. |
 | Headers | Frame loads and stream-adapter list loads carry `Turbo-Frame: tickets_results` (added by Turbo). `Accept: text/vnd.turbo-stream.html, text/html` is sent only on row operations with the stream adapter (decision 0001). Every request made by the package (not plain links) carries `X-Smart-Listing: tickets`; the backend uses it to render only that list (decision 0008). |
 | Non-GET requests | Row operations and bulk actions are ordinary Rails form submissions with the CSRF token; Turbo adds it for forms. |
@@ -461,6 +463,9 @@ The numbers AC-27 and AC-36 need are set: decision 0004 (throttle) and decision 
 | 0016 | Environment | [0016-environment.md](decisions/0016-environment.md) |
 | 0017 | Repo layout: gem, JS package and demo app in one repo | [0017-repo-layout.md](decisions/0017-repo-layout.md) |
 | 0018 | Evidence tools for the M1 acceptance criteria | [0018-evidence-tools.md](decisions/0018-evidence-tools.md) |
+| 0019 | Core modules and the load cycle | [0019-core-modules-and-load-cycle.md](decisions/0019-core-modules-and-load-cycle.md) |
+| 0020 | The public adapter contract | [0020-adapter-contract.md](decisions/0020-adapter-contract.md) |
+| 0021 | List state and the request URL | [0021-list-state-and-request-url.md](decisions/0021-list-state-and-request-url.md) |
 
 ### Before M0
 
