@@ -150,6 +150,14 @@ RSpec.describe "AC-02: the lists without JavaScript", type: :system do
       within_list("tickets") { expect(page).to have_css("nav [aria-current='page']", exact_text: "2", count: 1) }
     end
 
+    it "shows the page of the link on users" do
+      visit root_path
+      within_list("users") { click_link "2", exact: true }
+
+      expect(row_ids("users")).to eq(User.order(:name).offset(10).limit(10).ids)
+      within_list("users") { expect(page).to have_css("nav [aria-current='page']", exact_text: "2", count: 1) }
+    end
+
     it "keeps the filters" do
       visit root_path(tickets: { tags: %w[bug billing], priority: "low" })
       within_list("tickets") { click_link "2", exact: true }
@@ -168,6 +176,11 @@ RSpec.describe "AC-02: the lists without JavaScript", type: :system do
 
   it "changes the number of rows per page" do
     visit root_path
+    apply("tickets") { select "10", from: "Per page" }
+
+    expect(row_ids("tickets")).to eq(Ticket.order(created_at: :desc).limit(10).ids)
+    within_list("tickets") { expect(page).to have_select("Per page", selected: "10") }
+
     apply("users") { select "50", from: "Per page" }
 
     expect(row_ids("users")).to eq(User.order(:name).limit(50).ids)
@@ -197,7 +210,30 @@ RSpec.describe "AC-02: the lists without JavaScript", type: :system do
     end
   end
 
+  it "resets the users" do
+    visit root_path(users: { q: "a", role: "agent", active: "true", sort: "email", direction: "desc", per_page: 25 },
+                    tickets: { status: "open" })
+    within_list("users") { click_link "Reset" }
+
+    expect(row_ids("users")).to eq(users_by_name)
+    expect(query_params("users")).to be_nil
+    expect(query_params("tickets")).to eq("status" => "open")
+    within_list("users") do
+      expect(find_field("Search").value).to be_blank
+      expect(page).to have_select("Role", selected: "Any").and have_select("Active", selected: "Any")
+      expect(page).to have_select("Per page", selected: "10")
+    end
+  end
+
   describe "the other list" do
+    def tickets_with(text)
+      Ticket.where("title LIKE ?", "%#{text}%")
+    end
+
+    def users_with(text)
+      User.where("name LIKE :text OR email LIKE :text", text: "%#{text}%")
+    end
+
     users = { "q" => "a", "role" => "agent", "sort" => "email", "direction" => "desc", "page" => "2" }
     tickets = { "tags" => %w[bug billing], "status" => "open", "sort" => "title", "direction" => "asc", "page" => "2" }
 
@@ -205,34 +241,41 @@ RSpec.describe "AC-02: the lists without JavaScript", type: :system do
     search = ->(text) { -> { fill_in("Search", with: text).then { click_button "Apply" } } }
     click = ->(text) { -> { click_link text, exact: true } }
 
+    # WHY: narrow enough that every change below shows other rows, wide enough for three pages.
+    starting_searches = { "tickets" => "faktura", "users" => "ar" }
+
     {
       "tickets" => {
-        "search" => search.call("order"),
-        "a filter" => submit.call("Status", "Closed"),
-        "per page" => submit.call("Per page", "10"),
-        "sort" => click.call("Status"),
-        "a page link" => click.call("3"),
-        "reset" => click.call("Reset")
+        "search" => [search.call("order"), -> { newest_tickets(tickets_with("order")) }],
+        "a filter" => [submit.call("Status", "Closed"),
+                       -> { newest_tickets(tickets_with("faktura").where(status: "closed")) }],
+        "per page" => [submit.call("Per page", "10"), -> { newest_tickets(tickets_with("faktura")).first(10) }],
+        "sort" => [click.call("Status"), -> { tickets_with("faktura").order(:status, :id).limit(25).ids }],
+        "a page link" => [click.call("3"),
+                          -> { tickets_with("faktura").order(created_at: :desc).offset(50).limit(25).ids }],
+        "reset" => [click.call("Reset"), -> { newest_tickets }]
       },
       "users" => {
-        "search" => search.call("an"),
-        "a filter" => submit.call("Role", "Admin"),
-        "per page" => submit.call("Per page", "25"),
-        "sort" => click.call("Created"),
-        "a page link" => click.call("3"),
-        "reset" => click.call("Reset")
+        "search" => [search.call("an"), -> { users_by_name(users_with("an")) }],
+        "a filter" => [submit.call("Role", "Admin"), -> { users_by_name(users_with("ar").where(role: "admin")) }],
+        "per page" => [submit.call("Per page", "25"), -> { users_with("ar").order(:name).limit(25).ids }],
+        "sort" => [click.call("Created"), -> { users_with("ar").order(:created_at).limit(10).ids }],
+        "a page link" => [click.call("3"), -> { users_with("ar").order(:name).offset(20).limit(10).ids }],
+        "reset" => [click.call("Reset"), -> { users_by_name }]
       }
     }.each do |name, changes|
       other, params = name == "tickets" ? ["users", users] : ["tickets", tickets]
 
-      changes.each do |change, action|
-        it "keeps its parameters and rows after #{change} on #{name}" do
-          visit root_path(other => params, name => { q: "a" })
+      changes.each do |change, (action, changed_rows)|
+        it "is left alone while #{name} shows the right rows after #{change}" do
+          visit root_path(other => params, name => { q: starting_searches[name] })
           before = row_ids(other)
-          url = page.current_url
+          changed_before = row_ids(name)
           within_list(name) { instance_exec(&action) }
 
-          expect(page.current_url).not_to eq(url)
+          expect(row_ids(name)).to eq(instance_exec(&changed_rows))
+          expect(row_ids(name)).not_to be_empty
+          expect(row_ids(name)).not_to eq(changed_before)
           expect(query_params(other)).to eq(params)
           expect(before).not_to be_empty
           expect(row_ids(other)).to eq(before)
