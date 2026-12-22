@@ -1,6 +1,23 @@
-# URLs and form fields that change one list and leave the rest of the query string alone
-# (docs/frontend-spec.md, sections 4 and 13).
+# What the views need besides the list itself: its texts, and URLs and form fields that change one list and leave the
+# rest of the query string alone (docs/frontend-spec.md, sections 4 and 13).
 module ListsHelper
+  # By list name. `columns` maps a heading to its sort column, or nil.
+  TEXTS = {
+    "tickets" => {
+      title: "Tickets",
+      columns: { "Title" => "title", "Status" => "status", "Priority" => nil, "Tags" => nil, "Created" => "created_at" }
+    },
+    "users" => {
+      title: "Users",
+      columns: { "Name" => "name", "Email" => "email", "Role" => nil, "Active" => nil, "Created" => "created_at" }
+    }
+  }.freeze
+
+  # The list's title and columns, as locals for its partials.
+  def list_texts(list)
+    TEXTS.fetch(list.name)
+  end
+
   # The current URL with `changes` made to the list's state.
   def list_url(list, changes)
     url_with(outside_params(list) + list_params(list, list.state.merge(changes)))

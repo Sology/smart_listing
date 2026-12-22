@@ -1,4 +1,4 @@
-<%# The skeleton of docs/frontend-spec.md, section 3. `columns` maps a heading to its sort column, or nil. %>
+<%# The skeleton of docs/frontend-spec.md, section 3. %>
 <div data-smart-listing="<%= list.name %>"
      data-smart-listing-adapter="none"
      data-smart-listing-url-key="<%= list.name %>"
@@ -22,30 +22,5 @@
     <%= link_to "Reset", reset_url(list), data: { smart_listing_control: "reset" } %>
   </form>
 
-  <div id="<%= list.name %>_results"
-       data-smart-listing-results
-       data-smart-listing-total="<%= list.total %>"
-       data-smart-listing-page="<%= list.page %>"
-       data-smart-listing-pages="<%= list.pages %>">
-    <div class="table">
-      <table>
-        <thead>
-          <tr>
-            <% columns.each do |heading, column| %>
-              <%= render "heading", list: list, heading: heading, column: column %>
-            <% end %>
-          </tr>
-        </thead>
-        <tbody>
-          <% if list.rows.empty? %>
-            <tr><td colspan="<%= columns.size %>">No <%= list.name %></td></tr>
-          <% else %>
-            <%= render partial: "lists/#{list.name}_row", collection: list.rows, as: :record %>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-
-    <%= render "pagination", list: list, title: title %>
-  </div>
+  <%= render "results", list: list, title: title, columns: columns, container: :div %>
 </div>
