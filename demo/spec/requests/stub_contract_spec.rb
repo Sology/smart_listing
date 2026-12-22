@@ -100,4 +100,133 @@ RSpec.describe "The stub", type: :request do
       end
     end
   end
+
+  describe "AC-44: a parameter outside the contract" do
+    it "is rejected and named" do
+      get "/?tickets[foo]=x&users[bar]=x"
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.media_type).to eq("text/plain")
+      expect(response.body.lines(chomp: true))
+        .to eq(["tickets[foo] is not in the contract", "users[bar] is not in the contract"])
+    end
+
+    it "is rejected in a frame load" do
+      get "/?tickets[foo]=x", headers: { "Turbo-Frame" => "tickets_results" }
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.body).to include("tickets[foo]")
+    end
+
+    { "tickets=x" => "tickets", "tickets[]=x" => "tickets", "tickets[q][]=x" => "tickets[q]",
+      "tickets[q][a]=x" => "tickets[q]", "tickets[page]=-1" => "tickets[page]", "tickets[page]=x" => "tickets[page]",
+      "tickets[tags]=x" => "tickets[tags]", "tickets[tags][a]=x" => "tickets[tags]",
+      "tickets[sort]=id" => "tickets[sort]", "tickets[per_page]=0" => "tickets[per_page]" }.each do |query, parameter|
+      it "is rejected as #{query}" do
+        get "/?#{query}"
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.body).to start_with("#{parameter} ")
+      end
+    end
+  end
+
+  describe "empty and default values" do
+    # What a browser sends for the form as it is rendered, with no control changed.
+    let(:unfilled_form) do
+      get "/"
+      form = html.at_css("[data-smart-listing='tickets'] form")
+      inputs = form.css("input[name]:not([type=radio]):not([type=checkbox]), input[name][checked]")
+      selects = form.css("select").map { |select| [select["name"], select.at_css("option[selected]")["value"]] }
+      "/?#{URI.encode_www_form(inputs.map { |input| [input["name"], input["value"].to_s] } + selects)}"
+    end
+
+    it "are accepted from the form without JavaScript" do
+      expect(unfilled_form).to include("tickets%5Bq%5D=&", "tickets%5Bstatus%5D=&", "tickets%5Bper_page%5D=25")
+      get unfilled_form
+
+      expect(response).to have_http_status(:ok)
+      expect(rows("tickets").size).to eq(25)
+    end
+
+    it "are rejected from the package" do
+      get unfilled_form, headers: { "X-Smart-Listing" => "tickets" }
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.body).to include("tickets[q] is empty", "tickets[per_page] is the default")
+    end
+  end
+
+  describe "what the stub ignores" do
+    it "is every other namespace and top-level parameter" do
+      get "/?orders[foo]=x&orders[page]=-1&foo=x&page=-1&b[]=1"
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "is the parameters of a list it does not render" do
+      [{ "Turbo-Frame" => "tickets_results" }, { "X-Smart-Listing" => "tickets" }].each do |headers|
+        get("/?users[foo]=x&users[page]=-1", headers:)
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
+
+  describe "a header" do
+    {
+      "an unknown Turbo-Frame" => { "Turbo-Frame" => "orders_results" },
+      "a Turbo-Frame that is a list name" => { "Turbo-Frame" => "tickets" },
+      "an unknown X-Smart-Listing" => { "X-Smart-Listing" => "orders" },
+      "an unknown X-Smart-Listing with a good Turbo-Frame" =>
+        { "Turbo-Frame" => "tickets_results", "X-Smart-Listing" => "orders" },
+      "two headers that name different lists" => { "Turbo-Frame" => "tickets_results", "X-Smart-Listing" => "users" }
+    }.each do |name, headers|
+      it "is rejected: #{name}" do
+        get("/", headers:)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.body.lines.size).to eq(1)
+        expect(response.body).to include(headers.values.last.inspect)
+      end
+    end
+  end
+
+  describe "the log" do
+    def stub_lines
+      log = StringIO.new
+      logger = ActiveSupport::Logger.new(log)
+      Rails.logger.broadcast_to(logger)
+      yield
+      log.string.lines(chomp: true).grep(/\A\[stub\]/)
+    ensure
+      Rails.logger.stop_broadcasting_to(logger)
+    end
+
+    it "has one line for an accepted request" do
+      lines = stub_lines do
+        get "/?tickets[page]=2", headers: { "Turbo-Frame" => "tickets_results", "X-Smart-Listing" => "tickets" }
+      end
+
+      expect(lines).to eq(
+        ['[stub] accepted GET /?tickets[page]=2 Turbo-Frame="tickets_results" X-Smart-Listing="tickets"']
+      )
+    end
+
+    it "has one line for a rejected request, with the violations" do
+      lines = stub_lines { get "/?tickets[foo]=x&tickets[page]=0", headers: { "X-Smart-Listing" => "tickets" } }
+
+      expect(lines).to eq(
+        ['[stub] rejected GET /?tickets[foo]=x&tickets[page]=0 Turbo-Frame=nil X-Smart-Listing="tickets": ' \
+         "tickets[foo] is not in the contract; tickets[page] is not a positive integer"]
+      )
+    end
+
+    it "stays on one line, whatever the request holds" do
+      lines = stub_lines { get "/?tickets[a%0A[stub]=x", headers: { "X-Smart-Listing" => "a\n[stub] accepted" } }
+
+      expect(lines.size).to eq(1)
+      expect(lines.first).to start_with("[stub] rejected ").and include('X-Smart-Listing="a\n[stub] accepted"')
+    end
+  end
 end
