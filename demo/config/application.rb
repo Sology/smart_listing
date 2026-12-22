@@ -13,7 +13,7 @@ module Demo
   class Application < Rails::Application
     config.load_defaults 8.1
 
-    # The built package, smart_listing.esm.js.
-    config.assets.paths << root.join("../app/assets/javascripts").expand_path
+    built_package_dir = root.join("../app/assets/javascripts").expand_path
+    config.assets.paths << built_package_dir
   end
 end

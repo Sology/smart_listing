@@ -1,10 +1,7 @@
 require "rails_helper"
 
-# AC-04: a list inserted into the page later binds without any call from the application.
-# The specs only listen for `smart-listing:connect`; they never call the package.
-RSpec.describe "AC-04: lists inserted later", :js, type: :system do
-  # The names go into an attribute of <html>, which survives a Turbo visit but not a full page load.
-  def record_connected_lists
+RSpec.describe "AC-04: lists inserted later bind without a call from the application", :js, type: :system do
+  def record_connected_lists_until_full_page_load
     page.execute_script(<<~JS)
       document.documentElement.dataset.connected = ""
       document.addEventListener("smart-listing:connect", (event) => {
@@ -28,7 +25,7 @@ RSpec.describe "AC-04: lists inserted later", :js, type: :system do
 
   before do
     visit root_path
-    record_connected_lists
+    record_connected_lists_until_full_page_load
   end
 
   it "binds a list inserted by a Turbo Stream" do

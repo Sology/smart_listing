@@ -1,11 +1,10 @@
 import type { Adapter } from "./adapters/adapter"
-import { adapterFor, onRegister } from "./adapters/registry"
+import { adapterFor, setRegistrationListener } from "./adapters/registry"
 import { dispatch, Listing } from "./listing"
 
 const ROOT = "[data-smart-listing]"
 const DEFAULT_ADAPTER = "frame"
 
-// In binding order, so that `get()` finds the list bound first.
 const bound = new Map<HTMLElement, { listing: Listing; adapter: Adapter }>()
 const warnedAdapters = new Set<string>()
 let started = false
@@ -14,10 +13,10 @@ export function start(): void {
   if (started) return
   started = true
 
-  onRegister(scan)
+  setRegistrationListener(scan)
   document.addEventListener("DOMContentLoaded", scanAndWarn)
   document.addEventListener("turbo:load", scanAndWarn)
-  // Not `body`: Turbo replaces it on every visit.
+  // WHY: Turbo replaces body on every visit
   new MutationObserver(update).observe(document.documentElement, { childList: true, subtree: true })
   scan()
 }
@@ -39,8 +38,7 @@ function scanAndWarn(): void {
 }
 
 function update(mutations: MutationRecord[]): void {
-  // Unbind first: a list replaced by one of the same name is then not a duplicate.
-  if (mutations.some(({ removedNodes }) => elements(removedNodes).length > 0)) unbindRemoved()
+  if (mutations.some(({ removedNodes }) => elements(removedNodes).length > 0)) unbindDetached()
 
   for (const { addedNodes } of mutations) {
     for (const element of elements(addedNodes)) {
@@ -61,7 +59,6 @@ function bindWithin(parent: ParentNode): void {
 function bind(root: HTMLElement): void {
   if (bound.has(root) || !root.isConnected) return
   const AdapterClass = adapterFor(adapterName(root))
-  // The list waits: registering its adapter starts a scan.
   if (!AdapterClass) return
 
   const listing = new Listing(root)
@@ -74,8 +71,7 @@ function bind(root: HTMLElement): void {
   dispatch(listing, "smart-listing:connect", { listing })
 }
 
-// A root moved within the document is connected again by now, and stays bound.
-function unbindRemoved(): void {
+function unbindDetached(): void {
   for (const [root, { listing, adapter }] of bound) {
     if (root.isConnected) continue
     bound.delete(root)

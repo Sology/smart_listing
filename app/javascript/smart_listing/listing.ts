@@ -7,10 +7,10 @@ export class Listing {
     this.element = element
   }
 
-  // Looked up on each read: a load may replace the container. A nested list has its own.
   get results(): HTMLElement | null {
     for (const results of this.element.querySelectorAll<HTMLElement>("[data-smart-listing-results]")) {
-      if (results.closest("[data-smart-listing]") === this.element) return results
+      const owner = results.closest("[data-smart-listing]")
+      if (owner === this.element) return results
     }
     return null
   }

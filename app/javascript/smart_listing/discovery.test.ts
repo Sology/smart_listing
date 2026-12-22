@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { type Adapter, type Listing, SmartListing } from "./index"
 
-// The core stays imported for the whole file, so each test takes an adapter name of its own.
 let adapterCount = 0
 let adapterName: string
 let calls: string[]
 let events: string[]
 let warn: ReturnType<typeof vi.spyOn>
+
+function nextUnregisteredAdapterName() {
+  return `recording-${++adapterCount}`
+}
 
 function register(name = adapterName) {
   SmartListing.registerAdapter(
@@ -31,13 +34,16 @@ function register(name = adapterName) {
   )
 }
 
-// A detached root's events do not reach the document, so `disconnect` is recorded on the root itself.
 function list(name: string, adapter: string | null = adapterName): HTMLElement {
   const root = document.createElement("div")
   root.setAttribute("data-smart-listing", name)
   if (adapter !== null) root.setAttribute("data-smart-listing-adapter", adapter)
-  root.addEventListener("smart-listing:disconnect", record)
+  recordDisconnectOnDetachedRoot(root)
   return root
+}
+
+function recordDisconnectOnDetachedRoot(root: HTMLElement) {
+  root.addEventListener("smart-listing:disconnect", record)
 }
 
 function record(event: Event) {
@@ -45,13 +51,12 @@ function record(event: Event) {
   events.push(`${event.type.replace("smart-listing:", "")} ${listing.name}`)
 }
 
-// Mutation records are delivered in a microtask; a new task runs after it.
 function mutationsDelivered() {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 beforeEach(() => {
-  adapterName = `recording-${++adapterCount}`
+  adapterName = nextUnregisteredAdapterName()
   calls = []
   events = []
   warn = vi.spyOn(console, "warn").mockImplementation(() => {})

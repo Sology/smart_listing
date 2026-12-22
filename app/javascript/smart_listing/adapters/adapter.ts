@@ -1,6 +1,5 @@
 import type { Listing } from "../listing"
 
-// The public adapter contract (decision 0020).
 export interface Adapter {
   connect(listing: Listing): void
   disconnect(): void

@@ -10,6 +10,9 @@ import { bundleOptions, CORE_ENTRY } from "../lib/bundle.mjs"
 const require = createRequire(import.meta.url)
 const tsc = join(dirname(require.resolve("typescript/package.json")), "bin", "tsc")
 
+// WHY: 1.x smart_listing.coffee.erb already compiles to smart_listing.js
+const COMMITTED_IMPORTMAP_FILE = "app/assets/javascripts/smart_listing.esm.js"
+
 rmSync("dist", { recursive: true, force: true })
 
 await build({
@@ -22,12 +25,10 @@ await build({
   logLevel: "info",
 })
 
-// The file for importmap: committed, loaded by the demo and shipped in the gem (decision 0005).
-// Not `smart_listing.js`: that is the logical name of the 1.x `smart_listing.coffee.erb`.
 await build({
   ...bundleOptions,
   entryPoints: [CORE_ENTRY],
-  outfile: "app/assets/javascripts/smart_listing.esm.js",
+  outfile: COMMITTED_IMPORTMAP_FILE,
   logLevel: "info",
 })
 

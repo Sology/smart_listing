@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-// The list is in the document before the core is imported, as with a module script at the end of parsing.
 document.body.innerHTML = `<div data-smart-listing="tickets" data-smart-listing-adapter="none"></div>`
 const connected: string[] = []
 document.addEventListener("smart-listing:connect", (event) => {
