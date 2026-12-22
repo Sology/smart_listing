@@ -16,13 +16,6 @@ RSpec.describe "The list state and the URL", :js, type: :system do
     within("[data-smart-listing='#{name}']", &block)
   end
 
-  def apply(name)
-    within_list(name) do
-      yield
-      click_button "Apply"
-    end
-  end
-
   def query_params
     Rack::Utils.parse_nested_query(URI(page.current_url).query)
   end
@@ -65,7 +58,17 @@ RSpec.describe "The list state and the URL", :js, type: :system do
   end
 
   def tickets_tagged(tag, scope = Ticket.all)
-    scope.count { |ticket| ticket.tags.include?(tag) }
+    tickets_tagged_any([tag], scope)
+  end
+
+  def tickets_tagged_any(tags, scope = Ticket.all)
+    scope.count { |ticket| ticket.tags.intersect?(tags) }
+  end
+
+  def change_list(name, change, total)
+    expect(page).not_to have_bound_results(name, total: total)
+    within_list(name) { instance_exec(&change) }
+    expect(page).to have_bound_results(name, total: total)
   end
 
   before { mark_bound_lists_in_every_document }
@@ -73,21 +76,18 @@ RSpec.describe "The list state and the URL", :js, type: :system do
   describe "AC-06: the current URL opened in a new tab shows the same rows and control values" do
     it "AC-06: after changes of search, filters, per page, sort and page on two lists" do
       found = Ticket.where("title LIKE '%order%'")
-      filtered = tickets_tagged("billing", found.where(status: "open", priority: "high"))
+      open_tickets = found.where(status: "open")
+      urgent = open_tickets.where(priority: "high")
+      filtered = tickets_tagged("billing", urgent)
       visit root_path
       expect(page).to have_bound_results("tickets").and have_bound_results("users")
 
-      apply("tickets") { fill_in "Search", with: "order" }
-      expect(page).to have_bound_results("tickets", total: found.count)
+      change_list("tickets", -> { fill_in "Search", with: "order" }, found.count)
+      change_list("tickets", -> { select "Open", from: "Status" }, open_tickets.count)
+      change_list("tickets", -> { choose "High" }, urgent.count)
+      change_list("tickets", -> { check "Billing" }, filtered)
 
-      apply("tickets") do
-        select "Open", from: "Status"
-        choose "High"
-        check "Billing"
-      end
-      expect(page).to have_bound_results("tickets", total: filtered)
-
-      apply("tickets") { select "10", from: "Per page" }
+      within_list("tickets") { select "10", from: "Per page" }
       expect(page).to have_bound_results("tickets", total: filtered, pages: filtered.fdiv(10).ceil)
 
       within_list("tickets") { click_link "Title" }
@@ -96,44 +96,40 @@ RSpec.describe "The list state and the URL", :js, type: :system do
       within_list("tickets") { click_link "2", exact: true }
       expect(page).to have_bound_results("tickets", page: 2)
 
-      apply("users") { select "Agent", from: "Role" }
-      expect(page).to have_bound_results("users", total: User.where(role: "agent").count)
+      change_list("users", -> { select "Agent", from: "Role" }, User.where(role: "agent").count)
 
       expect_a_new_tab_to_show_the_same_lists
     end
 
     it "AC-06: after several controls are changed and some of them cleared" do
-      found = Ticket.where("title LIKE '%order%'").where(status: "open", priority: "high")
-      either_tag = found.count { |ticket| ticket.tags.intersect?(%w[billing bug]) }
-      inactive_agents = User.where(role: "agent", active: false).count
+      found = Ticket.where("title LIKE '%order%'")
+      open_tickets = found.where(status: "open")
+      urgent = open_tickets.where(priority: "high")
+      either_tag = tickets_tagged_any(%w[billing bug], urgent)
+      agents = User.where(role: "agent")
       visit root_path
       expect(page).to have_bound_results("tickets").and have_bound_results("users")
 
-      apply("tickets") do
-        fill_in "Search", with: "order"
-        select "Open", from: "Status"
-        choose "High"
-        check "Billing"
-        check "Bug"
-      end
-      expect(page).to have_bound_results("tickets", total: either_tag)
+      [
+        [-> { fill_in "Search", with: "order" }, found.count],
+        [-> { select "Open", from: "Status" }, open_tickets.count],
+        [-> { choose "High" }, urgent.count],
+        [-> { check "Billing" }, tickets_tagged("billing", urgent)],
+        [-> { check "Bug" }, either_tag]
+      ].each { |change, total| change_list("tickets", change, total) }
 
-      apply("users") do
-        select "Agent", from: "Role"
-        select "No", from: "Active"
-      end
-      expect(page).to have_bound_results("users", total: inactive_agents)
+      change_list("users", -> { select "Agent", from: "Role" }, agents.count)
+      change_list("users", -> { select "No", from: "Active" }, agents.where(active: false).count)
 
-      apply("tickets") do
-        fill_in "Search", with: ""
-        select "Any", from: "Status"
-        choose "Any"
-        uncheck "Bug"
-      end
-      expect(page).to have_bound_results("tickets", total: tickets_tagged("billing"))
+      [
+        [-> { fill_in "Search", with: "" },
+         tickets_tagged_any(%w[billing bug], Ticket.where(status: "open", priority: "high"))],
+        [-> { select "Any", from: "Status" }, tickets_tagged_any(%w[billing bug], Ticket.where(priority: "high"))],
+        [-> { choose "Any" }, tickets_tagged_any(%w[billing bug])],
+        [-> { uncheck "Bug" }, tickets_tagged("billing")]
+      ].each { |change, total| change_list("tickets", change, total) }
 
-      apply("users") { select "Any", from: "Active" }
-      expect(page).to have_bound_results("users", total: User.where(role: "agent").count)
+      change_list("users", -> { select "Any", from: "Active" }, agents.count)
 
       expect_a_new_tab_to_show_the_same_lists
     end
@@ -149,7 +145,7 @@ RSpec.describe "The list state and the URL", :js, type: :system do
         visit root_path(tickets: { page: 3 }, users: { role: "agent" })
         expect(page).to have_bound_results("tickets", page: 3)
 
-        apply("tickets") { instance_exec(&action) }
+        within_list("tickets") { instance_exec(&action) }
 
         expect(page).to have_bound_results("tickets", page: 1)
         expect(query_params).to eq("tickets" => params, "users" => { "role" => "agent" })
