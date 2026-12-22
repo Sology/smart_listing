@@ -1,5 +1,3 @@
-<%# The results container of docs/frontend-spec.md, sections 3 and 13: a `div` in the page, a `turbo-frame` in a frame
-    response. `columns` maps a heading to its sort column, or nil. %>
 <%= content_tag container, id: "#{list.name}_results",
       data: { smart_listing_results: "", smart_listing_total: list.total, smart_listing_page: list.page,
               smart_listing_pages: list.pages } do %>
@@ -7,14 +5,14 @@
     <table>
       <thead>
         <tr>
-          <% columns.each do |heading, column| %>
+          <% sort_columns_by_heading.each do |heading, column| %>
             <%= render "heading", list: list, heading: heading, column: column %>
           <% end %>
         </tr>
       </thead>
       <tbody>
         <% if list.rows.empty? %>
-          <tr><td colspan="<%= columns.size %>">No <%= list.name %></td></tr>
+          <tr><td colspan="<%= sort_columns_by_heading.size %>">No <%= list.name %></td></tr>
         <% else %>
           <%= render partial: "lists/#{list.name}_row", collection: list.rows, as: :record %>
         <% end %>

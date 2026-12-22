@@ -1,7 +1,3 @@
-# Says what in one list's parameters is outside the contract (docs/frontend-spec.md, section 13).
-#
-# `params` is the raw value under the list's URL key, nil when absent. `from_package` is for a request made by the
-# package, which never sends empty values and defaults; the form without JavaScript cannot leave them out.
 class ListContract
   RESERVED = %w[q page per_page sort direction].freeze
 
@@ -11,26 +7,29 @@ class ListContract
     @from_package = from_package
   end
 
-  # Short strings, each starting with the full name of the parameter. None when the request is fine.
   def violations
     return [] if params.nil?
     return ["#{definition.name} is not a set of named parameters"] unless params.is_a?(Hash)
 
-    params.filter_map { |name, value| violation(name, problem(name, value)) } + sort_violations
+    params.filter_map { |name, value| violation(name, problem(name, value)) } + sort_and_direction_violations
   end
 
   private
 
   attr_reader :definition, :params, :from_package
 
-  # The name comes from the request: `inspect` escapes what could break the line.
   def violation(name, problem)
-    "#{definition.name}[#{name.inspect[1...-1]}] #{problem}" if problem
+    return unless problem
+
+    single_line_name = name.inspect[1...-1]
+    "#{definition.name}[#{single_line_name}] #{problem}"
   end
 
   def problem(name, value)
     return "is not in the contract" unless RESERVED.include?(name) || filters.key?(name)
-    return "is not #{filters[name] == :many ? "an array of strings" : "a single string"}" unless shaped?(name, value)
+    unless empty_or_shaped?(name, value)
+      return "is not #{filters[name] == :many ? "an array of strings" : "a single string"}"
+    end
     if empty?(value) || Array(value).any? { |item| empty?(item) }
       return from_package ? "is empty and must be left out" : nil
     end
@@ -59,8 +58,7 @@ class ListContract
     "is the default and must be left out" if from_package && value == definition.defaults[:per_page].to_s
   end
 
-  # What is wrong with the two parameters together (docs/decisions/0021-list-state-and-request-url.md).
-  def sort_violations
+  def sort_and_direction_violations
     given = params.slice("sort", "direction").reject { |_name, value| empty?(value) }
     return [violation(given.keys.first, "comes without #{given.key?("sort") ? "a direction" : "a sort"}")] if given.one?
     return [] unless from_package && given == definition.defaults.slice(:sort, :direction).stringify_keys
@@ -68,8 +66,7 @@ class ListContract
     [violation("sort", "and its direction are the default and must be left out")]
   end
 
-  # An empty string has the right shape for every parameter: it counts as absent.
-  def shaped?(name, value)
+  def empty_or_shaped?(name, value)
     return true if empty?(value)
     return value.is_a?(String) unless filters[name] == :many
 

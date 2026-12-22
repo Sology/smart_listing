@@ -60,13 +60,12 @@ jobs:
       - name: Prepare the test database
         run: bin/rails db:test:prepare
 
-      # grep answers 0 for a match, 1 for none and more for an error: only 1 passes.
       - name: AC-45 no code from the gem
         run: |
           absent() {
-            local status=0
+            local status=0 no_match=1
             grep -rn "$@" || status=$?
-            if [ "$status" -ne 1 ]; then
+            if [ "$status" -ne "$no_match" ]; then
               echo "::error::The demo refers to the gem, or grep failed (status $status)"
               return 1
             fi

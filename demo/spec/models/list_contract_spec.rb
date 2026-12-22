@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# docs/frontend-spec.md, section 13, "Requests".
 RSpec.describe ListContract do
   let(:definition) do
     ListQuery::Definition.new(
@@ -22,8 +21,7 @@ RSpec.describe ListContract do
     described_class.new(definition, params, from_package: true).violations
   end
 
-  # One violation, about the parameter with this full name.
-  def reject(parameter)
+  def reject_only(parameter)
     contain_exactly(start_with("#{parameter} "))
   end
 
@@ -34,9 +32,9 @@ RSpec.describe ListContract do
     end
 
     it "is nothing else" do
-      expect(violations("x")).to reject("fruits")
-      expect(violations("")).to reject("fruits")
-      expect(violations(["x"])).to reject("fruits")
+      expect(violations("x")).to reject_only("fruits")
+      expect(violations("")).to reject_only("fruits")
+      expect(violations(["x"])).to reject_only("fruits")
     end
   end
 
@@ -51,8 +49,8 @@ RSpec.describe ListContract do
 
     it "rejects any other name" do
       expect(violations("foo" => "x")).to eq(["fruits[foo] is not in the contract"])
-      expect(violations("foo" => "")).to reject("fruits[foo]")
-      expect(violations("title" => "x")).to reject("fruits[title]")
+      expect(violations("foo" => "")).to reject_only("fruits[foo]")
+      expect(violations("title" => "x")).to reject_only("fruits[title]")
     end
 
     it "names every parameter that is wrong" do
@@ -69,7 +67,7 @@ RSpec.describe ListContract do
     it "rejects anything but a single string" do
       %w[q page per_page status].each do |name|
         [["x"], [""], { "a" => "x" }].each do |value|
-          expect(violations(name => value)).to reject("fruits[#{name}]"), "#{name} #{value.inspect}"
+          expect(violations(name => value)).to reject_only("fruits[#{name}]"), "#{name} #{value.inspect}"
         end
       end
     end
@@ -77,7 +75,7 @@ RSpec.describe ListContract do
     it "accepts only an array of strings for a filter with many values" do
       expect(violations("tags" => %w[sweet crisp])).to eq([])
       ["sweet", { "0" => "sweet" }, [{ "a" => "x" }], ["sweet", ["crisp"]]].each do |value|
-        expect(violations("tags" => value)).to reject("fruits[tags]"), value.inspect
+        expect(violations("tags" => value)).to reject_only("fruits[tags]"), value.inspect
       end
     end
   end
@@ -86,23 +84,23 @@ RSpec.describe ListContract do
     it "accepts a positive integer as the page" do
       %w[1 2 99].each { |page| expect(violations("page" => page)).to eq([]), page }
       ["0", "-1", "1.5", "2x", "x", " ", "2\n"].each do |page|
-        expect(violations("page" => page)).to reject("fruits[page]"), page.inspect
+        expect(violations("page" => page)).to reject_only("fruits[page]"), page.inspect
       end
     end
 
     it "accepts one of the choices per page" do
       expect(violations("per_page" => "2")).to eq([])
-      expect(violations("per_page" => "7")).to reject("fruits[per_page]")
+      expect(violations("per_page" => "7")).to reject_only("fruits[per_page]")
     end
 
     it "accepts a sortable column" do
       expect(violations("sort" => "status", "direction" => "asc")).to eq([])
-      expect(violations("sort" => "id", "direction" => "asc")).to reject("fruits[sort]")
+      expect(violations("sort" => "id", "direction" => "asc")).to reject_only("fruits[sort]")
     end
 
     it "accepts asc and desc" do
       expect(violations("sort" => "title", "direction" => "desc")).to eq([])
-      expect(violations("sort" => "title", "direction" => "up")).to reject("fruits[direction]")
+      expect(violations("sort" => "title", "direction" => "up")).to reject_only("fruits[direction]")
     end
 
     it "leaves search and filter values free" do
@@ -112,10 +110,10 @@ RSpec.describe ListContract do
 
   describe "sort and direction" do
     it "come together" do
-      expect(violations("sort" => "status")).to reject("fruits[sort]")
-      expect(violations("direction" => "desc")).to reject("fruits[direction]")
-      expect(package_violations("sort" => "title")).to reject("fruits[sort]")
-      expect(violations("sort" => "status", "direction" => "")).to reject("fruits[sort]")
+      expect(violations("sort" => "status")).to reject_only("fruits[sort]")
+      expect(violations("direction" => "desc")).to reject_only("fruits[direction]")
+      expect(package_violations("sort" => "title")).to reject_only("fruits[sort]")
+      expect(violations("sort" => "status", "direction" => "")).to reject_only("fruits[sort]")
     end
   end
 
@@ -133,7 +131,7 @@ RSpec.describe ListContract do
       expect(package_violations(empty)).to match_array(
         empty.keys.map { |name| start_with("fruits[#{name}] ") }
       )
-      expect(package_violations("tags" => ["", "sweet"])).to reject("fruits[tags]")
+      expect(package_violations("tags" => ["", "sweet"])).to reject_only("fruits[tags]")
     end
   end
 
@@ -143,9 +141,9 @@ RSpec.describe ListContract do
     end
 
     it "are never sent by the package" do
-      expect(package_violations("page" => "1")).to reject("fruits[page]")
-      expect(package_violations("per_page" => "3")).to reject("fruits[per_page]")
-      expect(package_violations("sort" => "title", "direction" => "asc")).to reject("fruits[sort]")
+      expect(package_violations("page" => "1")).to reject_only("fruits[page]")
+      expect(package_violations("per_page" => "3")).to reject_only("fruits[per_page]")
+      expect(package_violations("sort" => "title", "direction" => "asc")).to reject_only("fruits[sort]")
     end
 
     it "may be half of a sort that is not the default" do

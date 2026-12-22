@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# The stub's side of the server contract (docs/frontend-spec.md, sections 13 and 14).
 RSpec.describe "The stub", type: :request do
   def html
     response.parsed_body
@@ -132,8 +131,7 @@ RSpec.describe "The stub", type: :request do
   end
 
   describe "empty and default values" do
-    # What a browser sends for the form as it is rendered, with no control changed.
-    let(:unfilled_form) do
+    let(:untouched_form_submit_url) do
       get "/"
       form = html.at_css("[data-smart-listing='tickets'] form")
       inputs = form.css("input[name]:not([type=radio]):not([type=checkbox]), input[name][checked]")
@@ -142,15 +140,16 @@ RSpec.describe "The stub", type: :request do
     end
 
     it "are accepted from the form without JavaScript" do
-      expect(unfilled_form).to include("tickets%5Bq%5D=&", "tickets%5Bstatus%5D=&", "tickets%5Bper_page%5D=25")
-      get unfilled_form
+      expect(untouched_form_submit_url)
+        .to include("tickets%5Bq%5D=&", "tickets%5Bstatus%5D=&", "tickets%5Bper_page%5D=25")
+      get untouched_form_submit_url
 
       expect(response).to have_http_status(:ok)
       expect(rows("tickets").size).to eq(25)
     end
 
     it "are rejected from the package" do
-      get unfilled_form, headers: { "X-Smart-Listing" => "tickets" }
+      get untouched_form_submit_url, headers: { "X-Smart-Listing" => "tickets" }
 
       expect(response).to have_http_status(:bad_request)
       expect(response.body).to include("tickets[q] is empty", "tickets[per_page] is the default")
