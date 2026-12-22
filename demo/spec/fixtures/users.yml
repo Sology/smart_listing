@@ -1,0 +1,21 @@
+# 240 rows: each first name with each last name. db/seeds.rb loads the same file.
+# Every value comes from the index, so each run has the same rows.
+<%
+  first_names = %w[Ania Bartek Celina Dawid Ewa Filip Gosia Hubert Iga Jan Kasia Leon Marta Norbert Ola Piotr]
+  last_names = %w[Adamska Bielak Cichy Duda Falk Gajda Hajduk Jurek Kania Lis Mazur Nowak Ptak Rybak Sowa]
+%>
+<% 240.times do |i| %>
+<%
+  first_name = first_names[i % first_names.size]
+  last_name = last_names[i / first_names.size]
+  created_at = Time.utc(2025, 1, 1) + (i * 37 % 240).days
+%>
+user_<%= i + 1 %>:
+  id: <%= i + 1 %>
+  name: <%= first_name %> <%= last_name %>
+  email: <%= "#{first_name}.#{last_name}".downcase %>@example.com
+  role: <%= User::ROLES[i % 3] %>
+  active: <%= i % 5 != 0 %>
+  created_at: <%= created_at.to_fs(:db) %>
+  updated_at: <%= created_at.to_fs(:db) %>
+<% end %>
