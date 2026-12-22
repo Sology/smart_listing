@@ -12,5 +12,8 @@ Bundler.require(*Rails.groups)
 module Demo
   class Application < Rails::Application
     config.load_defaults 8.1
+
+    # The built package, smart_listing.esm.js.
+    config.assets.paths << root.join("../app/assets/javascripts").expand_path
   end
 end
