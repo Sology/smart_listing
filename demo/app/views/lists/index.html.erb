@@ -1,5 +1,5 @@
 <h1>smart_listing demo</h1>
 
 <% @lists.each do |list| %>
-  <%= render "root", list: list, **list_texts(list) %>
+  <%= render "root", list: list, adapter: "none", **list_texts(list) %>
 <% end %>

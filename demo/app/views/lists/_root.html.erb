@@ -1,10 +1,11 @@
+<% framed = adapter == "frame" %>
 <div data-smart-listing="<%= list.name %>"
-     data-smart-listing-adapter="none"
+     data-smart-listing-adapter="<%= adapter %>"
      data-smart-listing-url-key="<%= list.name %>"
      data-smart-listing-defaults="<%= URI.encode_www_form(list.defaults) %>">
   <h2><%= title %></h2>
 
-  <form action="<%= request.path %>" method="get" data-smart-listing-controls>
+  <form action="<%= request.path %>" method="get" data-smart-listing-controls<% if framed %> data-turbo-frame="<%= list.name %>_results"<% end %>>
     <%# A GET form drops the query of its action, so everything the controls do not hold is sent as hidden inputs:
         the list's own sort, and the parameters of the rest of the page. The page is left out: a submit goes to page 1. %>
     <%= hidden_params(list) %>
@@ -21,5 +22,6 @@
     <%= link_to "Reset", reset_url(list), data: { smart_listing_control: "reset" } %>
   </form>
 
-  <%= render "results", list: list, title: title, sort_columns_by_heading: sort_columns_by_heading, container: :div %>
+  <%= render "results", list: list, title: title, sort_columns_by_heading: sort_columns_by_heading,
+        container: framed ? :"turbo-frame" : :div %>
 </div>

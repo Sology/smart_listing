@@ -5,6 +5,10 @@ body {
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
+turbo-frame {
+  display: block;
+}
+
 form {
   display: flex;
   flex-wrap: wrap;

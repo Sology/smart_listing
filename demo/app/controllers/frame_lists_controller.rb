@@ -1,0 +1,2 @@
+class FrameListsController < ListsController
+end

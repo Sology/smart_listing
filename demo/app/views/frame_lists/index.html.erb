@@ -1,0 +1,10 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+  <%= javascript_import_module_tag "turbo_visit_prototype" %>
+<% end %>
+
+<h1>smart_listing demo: lists in frames</h1>
+
+<% @lists.each do |list| %>
+  <%= render "root", list: list, adapter: "frame", **list_texts(list) %>
+<% end %>
