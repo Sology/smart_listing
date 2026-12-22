@@ -86,6 +86,34 @@ describe("readFields", () => {
     expect(fields(html)).toEqual({})
   })
 
+  it("takes the value attribute of an element that is not a native field", () => {
+    const html = `<ticket-status data-smart-listing-control="ticket-status" name="status" value="open"></ticket-status>`
+
+    expect(fields(html)).toEqual({ status: ["open"] })
+  })
+
+  it("prefers the string value property of an element over its attribute", () => {
+    const root = render(`<ticket-status data-smart-listing-control="filter" name="status" value="open"></ticket-status>`)
+    Object.assign(root.querySelector("ticket-status")!, { value: "closed" })
+
+    expect(Object.fromEntries(readFields(root))).toEqual({ status: ["closed"] })
+  })
+
+  it("gives several values for an element whose value property is an array", () => {
+    const root = render(`<tag-picker data-smart-listing-control="filter" name="tags[]"></tag-picker>`)
+    Object.assign(root.querySelector("tag-picker")!, { value: ["bug", "billing"] })
+
+    expect(Object.fromEntries(readFields(root))).toEqual({ "tags[]": ["bug", "billing"] })
+  })
+
+  it("skips an element with neither a value property nor a value attribute, and a disabled one", () => {
+    const html = `
+      <ticket-status data-smart-listing-control="filter" name="status"></ticket-status>
+      <ticket-status data-smart-listing-control="filter" name="priority" value="high" disabled></ticket-status>`
+
+    expect(fields(html)).toEqual({})
+  })
+
   it("reads a control outside the form but inside the root", () => {
     const html = `
       <form></form>
