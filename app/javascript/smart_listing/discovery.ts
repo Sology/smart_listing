@@ -1,11 +1,11 @@
 import type { Adapter } from "./adapters/adapter"
 import { adapterFor, setRegistrationListener } from "./adapters/registry"
-import { dispatch, Listing } from "./listing"
+import { dispatch, listen, Listing } from "./listing"
 
 const ROOT = "[data-smart-listing]"
 const DEFAULT_ADAPTER = "frame"
 
-const bound = new Map<HTMLElement, { listing: Listing; adapter: Adapter }>()
+const bound = new Map<HTMLElement, { listing: Listing; adapter: Adapter; unlisten: () => void }>()
 const warnedAdapters = new Set<string>()
 let started = false
 
@@ -66,15 +66,18 @@ function bind(root: HTMLElement): void {
     console.warn(`smart_listing: more than one list is named "${listing.name}"; get() returns the first`)
   }
   const adapter = new AdapterClass()
-  bound.set(root, { listing, adapter })
+  const binding = { listing, adapter, unlisten: (): void => {} }
+  bound.set(root, binding)
   adapter.connect(listing)
+  binding.unlisten = listen(listing, adapter)
   dispatch(listing, "smart-listing:connect", { listing })
 }
 
 function unbindDetached(): void {
-  for (const [root, { listing, adapter }] of bound) {
+  for (const [root, { listing, adapter, unlisten }] of bound) {
     if (root.isConnected) continue
     bound.delete(root)
+    unlisten()
     adapter.disconnect()
     dispatch(listing, "smart-listing:disconnect", { listing })
   }
