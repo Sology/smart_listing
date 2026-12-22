@@ -36,3 +36,6 @@ tags
 # 2.0 npm package
 /node_modules/
 /dist/
+
+# Scratch files
+.scratch/*
