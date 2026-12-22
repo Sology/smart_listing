@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { paramName, requestUrl } from "./url"
+import { paramName, requestUrl, sorting } from "./url"
 
 type Entries = [string, string][]
 
@@ -26,6 +26,44 @@ describe("paramName", () => {
 
   it("returns the name unchanged under an empty key", () => {
     expect(paramName("", "tags[]")).toBe("tags[]")
+  })
+})
+
+describe("sorting", () => {
+  it("reads the column and direction from the URL", () => {
+    const base = url([
+      ["tickets[sort]", "title"],
+      ["tickets[direction]", "asc"],
+    ])
+
+    expect(sorting(base, tickets)).toEqual({ column: "title", direction: "asc" })
+  })
+
+  it("falls back on the defaults for absent and blank values", () => {
+    const base = url([
+      ["tickets[sort]", ""],
+      ["users[sort]", "name"],
+      ["sort", "title"],
+    ])
+
+    expect(sorting(base, tickets)).toEqual({ column: "created_at", direction: "desc" })
+  })
+
+  it("reads unprefixed names under an empty key", () => {
+    const base = url([
+      ["sort", "title"],
+      ["direction", "asc"],
+      ["tickets[sort]", "status"],
+    ])
+
+    expect(sorting(base, unprefixed)).toEqual({ column: "title", direction: "asc" })
+  })
+
+  it("is ascending for a column with no direction, and none without a column", () => {
+    const bare = { key: "tickets", defaults: new URLSearchParams() }
+
+    expect(sorting(url([["tickets[sort]", "title"]]), bare)).toEqual({ column: "title", direction: "asc" })
+    expect(sorting(url([["tickets[direction]", "desc"]]), bare)).toBeUndefined()
   })
 })
 

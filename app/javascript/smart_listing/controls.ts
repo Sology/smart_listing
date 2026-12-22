@@ -1,3 +1,5 @@
+import type { Sorting } from "./url"
+
 const BUTTON_TYPES = ["submit", "button", "reset", "image"]
 const CHECKABLE_TYPES = ["checkbox", "radio"]
 
@@ -11,6 +13,24 @@ export function readFields(root: HTMLElement): Map<string, string[]> {
     fields.set(name, [...(fields.get(name) ?? []), ...values])
   }
   return fields
+}
+
+export function markSorted(root: HTMLElement, sorting: Sorting | undefined): void {
+  if (!sorting) return
+
+  const headers = new Map<Element, boolean>()
+  for (const control of root.querySelectorAll('[data-smart-listing-control="sort"][data-smart-listing-sort]')) {
+    const header = control.closest('th, [role="columnheader"]')
+    if (!header || control.closest("[data-smart-listing]") !== root) continue
+    const sorted = control.getAttribute("data-smart-listing-sort") === sorting.column
+    headers.set(header, sorted || headers.get(header) === true)
+  }
+
+  const direction = sorting.direction === "desc" ? "descending" : "ascending"
+  for (const [header, sorted] of headers) {
+    if (sorted) header.setAttribute("aria-sort", direction)
+    else header.removeAttribute("aria-sort")
+  }
 }
 
 function isDisabled(control: Element): boolean {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest"
 
-import { readFields } from "./controls"
+import { markSorted, readFields } from "./controls"
 
 function render(html: string): HTMLElement {
   document.body.innerHTML = `<div data-smart-listing="tickets">${html}</div>`
@@ -120,5 +120,66 @@ describe("readFields", () => {
       <input data-smart-listing-control="per-page" name="per_page" value="50">`
 
     expect(fields(html)).toEqual({ per_page: ["50"] })
+  })
+})
+
+describe("markSorted", () => {
+  const sortLink = (column: string) =>
+    `<a href="#" data-smart-listing-control="sort" data-smart-listing-sort="${column}">${column}</a>`
+
+  function ariaSorts(root: HTMLElement) {
+    return Array.from(root.querySelectorAll("th, [role='columnheader'], p"), (el) => el.getAttribute("aria-sort"))
+  }
+
+  const table = `
+    <table><tr><th aria-sort="descending">${sortLink("created_at")}</th><th>${sortLink("title")}</th></tr></table>
+    <div role="columnheader">${sortLink("status")}</div>`
+
+  it("sets, moves and clears aria-sort on the column headers", () => {
+    const root = render(table)
+
+    markSorted(root, { column: "title", direction: "asc" })
+    expect(ariaSorts(root)).toEqual([null, "ascending", null])
+
+    markSorted(root, { column: "status", direction: "desc" })
+    expect(ariaSorts(root)).toEqual([null, null, "descending"])
+
+    markSorted(root, { column: "priority", direction: "asc" })
+    expect(ariaSorts(root)).toEqual([null, null, null])
+  })
+
+  it("keeps the mark of a header that holds the sorted column and another one", () => {
+    const root = render(`<table><tr><th>${sortLink("name")} ${sortLink("email")}</th></tr></table>`)
+
+    markSorted(root, { column: "name", direction: "asc" })
+
+    expect(ariaSorts(root)).toEqual(["ascending"])
+  })
+
+  it("skips a control outside a column header", () => {
+    const root = render(`<p>${sortLink("title")}</p>`)
+
+    markSorted(root, { column: "title", direction: "asc" })
+
+    expect(root.querySelectorAll("[aria-sort]")).toHaveLength(0)
+  })
+
+  it("leaves what the server rendered when the sorting is not known", () => {
+    const root = render(table)
+
+    markSorted(root, undefined)
+
+    expect(ariaSorts(root)).toEqual(["descending", null, null])
+  })
+
+  it("leaves a nested list untouched", () => {
+    const root = render(`
+      <div data-smart-listing="comments">
+        <table><tr><th aria-sort="descending">${sortLink("title")}</th></tr></table>
+      </div>`)
+
+    markSorted(root, { column: "title", direction: "asc" })
+
+    expect(ariaSorts(root)).toEqual(["descending"])
   })
 })
