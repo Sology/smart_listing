@@ -53,6 +53,11 @@ class ListQuery
     definition.filters.fetch(name) == :many ? strings(name.to_s) : string(name.to_s)
   end
 
+  # The list state (docs/frontend-spec.md, section 4) by parameter name, defaults included.
+  def state
+    { q:, **definition.filters.keys.index_with { |name| filter(name) }, sort:, direction:, per_page:, page: }
+  end
+
   private
 
   attr_reader :definition

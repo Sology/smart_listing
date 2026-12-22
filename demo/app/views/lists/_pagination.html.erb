@@ -1,0 +1,10 @@
+<nav data-smart-listing-pagination aria-label="<%= title %> pages">
+  <% page_numbers(list).each do |number| %>
+    <% if number %>
+      <%= link_to number, list_url(list, page: number),
+            aria: { current: ("page" if number == list.page) }, data: { smart_listing_control: "page" } %>
+    <% else %>
+      <span>…</span>
+    <% end %>
+  <% end %>
+</nav>

@@ -1,0 +1,7 @@
+<tr id="<%= dom_id(record) %>" data-smart-listing-row="<%= record.id %>">
+  <td><%= record.title %></td>
+  <td><%= record.status.humanize %></td>
+  <td><%= record.priority.humanize %></td>
+  <td><%= record.tags.map(&:humanize).join(", ") %></td>
+  <td><%= record.created_at.to_fs(:db) %></td>
+</tr>

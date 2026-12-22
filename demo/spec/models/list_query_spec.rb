@@ -114,6 +114,12 @@ RSpec.describe ListQuery do
     end
   end
 
+  it "gives its whole state by parameter name" do
+    expect(query("status" => "open", "tags" => %w[sweet], "page" => "2").state).to eq(
+      q: nil, status: "open", active: nil, tags: %w[sweet], sort: "title", direction: "asc", per_page: 3, page: 2
+    )
+  end
+
   it "treats blank values as absent" do
     blank = { "q" => " ", "status" => "", "tags" => ["", nil], "sort" => "", "direction" => "", "page" => "",
               "per_page" => "" }

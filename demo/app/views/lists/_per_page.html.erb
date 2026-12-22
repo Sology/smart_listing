@@ -1,0 +1,5 @@
+<div class="field">
+  <%= label_tag "#{list.name}_per_page", "Per page" %>
+  <%= select_tag "#{list.name}[per_page]", options_for_select(list.per_page_choices, list.per_page),
+        id: "#{list.name}_per_page", data: { smart_listing_control: "per-page" } %>
+</div>
