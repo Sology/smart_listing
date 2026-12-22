@@ -14,6 +14,15 @@ class ListsController < ApplicationController
 
   private
 
+  # Rails parses the query string before the action and before `rescue_from` can act, so its error is caught here. The
+  # answer stays Rails' own 400. `inspect`, because the message repeats raw text from the request.
+  def process_action(*)
+    super
+  rescue ActionController::BadRequest => error
+    log_request([error.message.inspect])
+    raise
+  end
+
   def frame_header
     request.headers["Turbo-Frame"]
   end

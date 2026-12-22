@@ -95,5 +95,5 @@ To find the rejected ones after a run:
 grep -F '[stub] rejected' log/development.log
 ```
 
-A query string that Rails cannot parse, such as `tickets=x&tickets[a]=1`, gets a 400 from Rails itself, before the stub,
-and has no `[stub]` line.
+A query string that Rails cannot parse, such as `tickets=x&tickets[a]=1`, is logged as rejected too, with Rails' message
+in place of the violations. Its answer is the 400 of Rails itself, not the stub's plain text.

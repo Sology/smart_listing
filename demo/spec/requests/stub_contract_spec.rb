@@ -222,6 +222,21 @@ RSpec.describe "The stub", type: :request do
       )
     end
 
+    ["tickets=x&tickets[a]=1", "tickets[q]=%FF", "tickets%0A=x&tickets%0A[a]=1"].each do |query|
+      it "has one line for a query string Rails cannot parse: #{query}" do
+        lines = stub_lines do
+          get "/?#{query}", headers: { "Turbo-Frame" => "tickets_results", "X-Smart-Listing" => "tickets" }
+        end
+
+        expect(response).to have_http_status(:bad_request)
+        expect(lines.size).to eq(1)
+        expect(lines.first).to start_with(
+          "[stub] rejected GET /?#{query} Turbo-Frame=\"tickets_results\" X-Smart-Listing=\"tickets\": " \
+          '"Invalid query parameters: '
+        ).and end_with('"')
+      end
+    end
+
     it "stays on one line, whatever the request holds" do
       lines = stub_lines { get "/?tickets[a%0A[stub]=x", headers: { "X-Smart-Listing" => "a\n[stub] accepted" } }
 
