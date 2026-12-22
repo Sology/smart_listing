@@ -47,7 +47,7 @@ bundle exec rspec
 | Specs | Driver |
 |---|---|
 | `spec/system`, the default | `rack_test`: no browser and no JavaScript. `no_javascript_spec.rb` is the evidence for AC-02 |
-| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04, `list_state_spec.rb` for AC-06 and AC-12, `turbo_visit_spec.rb` for AC-41 |
+| `spec/system`, examples tagged `:js` | Cuprite: headless Chrome. `discovery_spec.rb` is the evidence for AC-04, `list_state_spec.rb` for AC-06 and AC-12, `sort_and_custom_control_spec.rb` for AC-16 and AC-17, `turbo_visit_spec.rb` for AC-41 |
 | `spec/requests`, `spec/models` | none. `stub_contract_spec.rb` is the evidence for AC-44 |
 
 ## The stub is the reference implementation of the server contract
