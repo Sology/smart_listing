@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs"
+
+import { build } from "esbuild"
 import { describe, expect, it } from "vitest"
 
 import { runCheck, useTmpDir } from "./support"
@@ -28,5 +31,17 @@ describe("checks/package.mjs (AC-38)", () => {
       JSON.stringify({ peerDependencies: { "@hotwired/turbo": ">=8.0.10" } }),
     )
     expect(runCheck("package.mjs", [path]).status).toBe(1)
+  })
+})
+
+describe("package.json in a bundler", () => {
+  it('keeps a bare import "smart_listing": the core starts on import (decision 0019)', async () => {
+    tmp.write("node_modules/smart_listing/package.json", readFileSync("package.json", "utf8"))
+    tmp.write("node_modules/smart_listing/dist/index.js", `console.log("core started")\n`)
+    const entry = tmp.write("app.js", `import "smart_listing"\n`)
+
+    const result = await build({ entryPoints: [entry], bundle: true, format: "esm", write: false, logLevel: "silent" })
+
+    expect(result.outputFiles[0]?.text).toContain("core started")
   })
 })

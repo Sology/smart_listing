@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { VERSION } from "./index"
+document.body.innerHTML = `<div data-smart-listing="tickets" data-smart-listing-adapter="none"></div>`
+const connected: string[] = []
+document.addEventListener("smart-listing:connect", (event) => {
+  connected.push((event as CustomEvent).detail.listing.name)
+})
+
+const { SmartListing, VERSION } = await import("./index")
 
 describe("smart_listing core entry", () => {
   it("exports the package version", () => {
@@ -8,10 +14,8 @@ describe("smart_listing core entry", () => {
     expect(VERSION.length).toBeGreaterThan(0)
   })
 
-  it("runs in a DOM environment (happy-dom)", () => {
-    const div = document.createElement("div")
-    div.textContent = "list"
-    expect(div.tagName).toBe("DIV")
-    expect(div.textContent).toBe("list")
+  it("binds a list already in the document on import", () => {
+    expect(connected).toEqual(["tickets"])
+    expect(SmartListing.get("tickets")?.element).toBe(document.body.firstElementChild)
   })
 })

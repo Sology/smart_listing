@@ -12,5 +12,8 @@ Bundler.require(*Rails.groups)
 module Demo
   class Application < Rails::Application
     config.load_defaults 8.1
+
+    built_package_dir = root.join("../app/assets/javascripts").expand_path
+    config.assets.paths << built_package_dir
   end
 end
